@@ -150,11 +150,7 @@ def devpod_subcommand(arguments: list[str]) -> tuple[str | None, int]:
     return None, -1
 
 
-def workspace_argument(arguments: list[str], command_index: int) -> str | None:
-    explicit = option_value(arguments, "--id")
-    if explicit:
-        return explicit
-
+def workspace_operand(arguments: list[str], command_index: int) -> str | None:
     positional_only = False
     for index in devpod_argument_indices(arguments):
         if index <= command_index:
@@ -168,6 +164,16 @@ def workspace_argument(arguments: list[str], command_index: int) -> str | None:
         if argument.startswith("-"):
             continue
         return argument
+    return None
+
+
+def workspace_argument(arguments: list[str], command_index: int) -> str | None:
+    explicit = option_value(arguments, "--id")
+    if explicit:
+        return explicit
+    operand = workspace_operand(arguments, command_index)
+    if operand is not None:
+        return operand
     if arguments[command_index] in {"build", "up"}:
         return option_value(arguments, "--source") or "."
     return None

@@ -358,7 +358,11 @@ under `~/.ssh/paranoid-podman/`; no separate policy configuration file is
 created. Replace `WORKSPACE` with an existing workspace ID. Use matching
 `--context`, `--devpod-home`, and `--ssh-config` options when needed.
 
-For a new local project, pass an existing directory to `devpod up`; a nonexistent
+For the current project folder, run `devpod up .`. The wrapper also treats
+`devpod up` without a workspace or `--source` as `devpod up .`, including when
+`--id` supplies a custom workspace name.
+
+For another local project, pass an existing directory to `devpod up`; a nonexistent
 path may be interpreted as a repository URL. Select IDE-only mode during that
 first interactive `up`: it cannot be saved with `configure` until DevPod has
 created the workspace's SSH block. See the [local workspace example](docs/devpod-credentials.md#open-a-local-workspace).

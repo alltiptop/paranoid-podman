@@ -345,6 +345,10 @@ paranoid-podman devpod key stop WORKSPACE
 לפני יצירת בלוק ה־SSH של DevPod. ראו את
 [הדוגמה המקומית](../docs/devpod-credentials.md#open-a-local-workspace).
 
+לתיקייה הנוכחית, הריצו `devpod up .`. העטיפה מפרשת גם `devpod up` ללא
+סביבת עבודה או `--source` בתור `devpod up .`, גם כאשר `--id` מציין שם מותאם
+לסביבת העבודה.
+
 מצבים מוגנים משביתים גם חיפוש אוטומטי של מפתחות פרטיים. הגדרות ההקשר משפיעות
 על כל סביבות העבודה השייכות אליו.
 

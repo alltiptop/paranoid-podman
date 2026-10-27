@@ -56,6 +56,95 @@ class DevPodCompatibilityTests(support.DevPodFixture):
 
         self.assertEqual((command, index), ("up", 2))
 
+    def test_cli_passes_the_selected_workspace_to_devpod(self):
+        cases = (
+            (["up"], ["up", "."], "local-project"),
+            (
+                ["--provider", "ssh", "up", "--open-ide=false"],
+                ["--provider", "ssh", "up", ".", "--open-ide=false"],
+                "local-project",
+            ),
+            (
+                ["up", "--id", "custom-workspace"],
+                ["up", ".", "--id", "custom-workspace"],
+                "custom-workspace",
+            ),
+            (["up", "--"], ["up", ".", "--"], "local-project"),
+            (
+                ["up", "--ide-option", "--"],
+                ["up", ".", "--ide-option", "--"],
+                "local-project",
+            ),
+            (["up", "."], ["up", "."], "local-project"),
+            (
+                ["up", "existing-workspace"],
+                ["up", "existing-workspace"],
+                "existing-workspace",
+            ),
+            (
+                ["up", "../other-project", "--id=custom-workspace"],
+                ["up", "../other-project", "--id=custom-workspace"],
+                "custom-workspace",
+            ),
+            (
+                ["up", "--source", "./other-project"],
+                ["up", "--source", "./other-project"],
+                "other-project",
+            ),
+            (
+                ["up", "--source=./other-project", "--id=custom-workspace"],
+                ["up", "--source=./other-project", "--id=custom-workspace"],
+                "custom-workspace",
+            ),
+            (
+                ["up", "--", "existing-workspace"],
+                ["up", "--", "existing-workspace"],
+                "existing-workspace",
+            ),
+            (["build"], ["build"], "local-project"),
+            (
+                ["ssh", "existing-workspace"],
+                ["ssh", "existing-workspace"],
+                "existing-workspace",
+            ),
+        )
+        for arguments, expected, workspace_name in cases:
+            with (
+                self.subTest(arguments=arguments),
+                mock.patch.object(Path, "cwd", return_value=self.root / "local-project"),
+                mock.patch.object(
+                    devpod_provider,
+                    "discover_real_devpod",
+                    return_value=self.root / "real-devpod",
+                ),
+                mock.patch.object(devpod_provider, "validate_devpod_version"),
+                mock.patch.object(
+                    devpod_context,
+                    "resolve_selected_context",
+                    side_effect=lambda _provider, workspace: workspace,
+                ),
+                mock.patch.object(
+                    devpod_context,
+                    "resolve_context_ssh_config",
+                    side_effect=lambda _provider, workspace: workspace,
+                ),
+                mock.patch.object(
+                    devpod_session, "run_intercepted_devpod", return_value=0
+                ) as intercepted,
+            ):
+                self.assertEqual(devpod_cli.run_devpod(arguments), 0)
+
+                forwarded = devpod_arguments.append_devpod_options(
+                    expected, "--context=default"
+                )
+                command, _index = devpod_arguments.devpod_subcommand(arguments)
+                intercepted.assert_called_once_with(
+                    self.root / "real-devpod",
+                    forwarded,
+                    command,
+                    self.workspace(workspace_name),
+                )
+
     def test_boolean_flags_follow_devpod_pflag_syntax(self):
         cases = (
             (["--stdio", "false"], True),

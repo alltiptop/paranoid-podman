@@ -353,6 +353,10 @@ uznana za URL repozytorium. Wybierz IDE-only podczas pierwszego interaktywnego `
 `configure` nie zapisze wyboru, dopóki DevPod nie utworzy bloku SSH. Zobacz
 [przykład lokalny](../docs/devpod-credentials.md#open-a-local-workspace).
 
+Dla bieżącego katalogu użyj `devpod up .`. Wrapper traktuje też `devpod up`
+bez środowiska pracy ani `--source` jako `devpod up .`, również gdy
+`--id` określa własną nazwę środowiska.
+
 Tryby chronione wyłączają także automatyczne wyszukiwanie kluczy prywatnych.
 Ustawienia kontekstu dotyczą wszystkich jego środowisk pracy.
 

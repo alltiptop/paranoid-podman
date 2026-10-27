@@ -371,6 +371,10 @@ interpretiert werden. Wählen Sie IDE-only beim ersten interaktiven `up`:
 `configure` kann die Wahl erst nach Erstellung des DevPod-SSH-Blocks speichern.
 Siehe [lokales Beispiel](../docs/devpod-credentials.md#open-a-local-workspace).
 
+Verwenden Sie für den aktuellen Ordner `devpod up .`. Der Wrapper behandelt
+`devpod up` ohne Workspace oder `--source` ebenfalls als `devpod up .`,
+auch wenn `--id` einen eigenen Workspace-Namen festlegt.
+
 Geschützte Modi schalten auch die automatische Suche nach privaten Schlüsseln ab.
 Die Kontexteinstellungen gelten für alle Workspaces dieses Kontexts.
 

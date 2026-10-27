@@ -369,6 +369,10 @@ une URL de dépôt. Choisissez IDE-only lors du premier `up` interactif : `confi
 ne peut pas enregistrer ce choix avant la création du bloc SSH de DevPod.
 Voir l’[exemple local](../docs/devpod-credentials.md#open-a-local-workspace).
 
+Pour le dossier courant, utilisez `devpod up .`. Le wrapper traite aussi
+`devpod up` sans espace de travail ni `--source` comme `devpod up .`,
+même si `--id` définit un nom personnalisé.
+
 Les modes protégés désactivent aussi la recherche automatique de clés privées.
 Les paramètres du contexte affectent tous ses espaces de travail.
 

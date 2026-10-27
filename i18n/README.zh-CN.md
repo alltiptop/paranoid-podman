@@ -299,6 +299,9 @@ paranoid-podman devpod key stop WORKSPACE
 配置块之前，`configure` 无法保存该选择。参阅
 [本地工作区示例](../docs/devpod-credentials.md#open-a-local-workspace)。
 
+要使用当前目录，请运行 `devpod up .`。未指定工作区或 `--source` 时，
+包装器也会将 `devpod up` 视为 `devpod up .`，即使通过 `--id` 指定了自定义工作区名称。
+
 受保护模式也会禁用自动搜索私钥；上下文设置会影响该上下文中的所有工作区。
 
 <a id="compatibility"></a>

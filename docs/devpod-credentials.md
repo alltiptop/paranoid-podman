@@ -200,8 +200,12 @@ From an existing project directory with a devcontainer configuration and a
 reviewed image, run:
 
 ```bash
-devpod up "$PWD" --id my-project
+devpod up . --id my-project
 ```
+
+The `.` selects the current folder as the workspace source. The wrapper also
+uses the current folder when `devpod up` has no workspace argument or `--source`,
+so it does not open DevPod's existing-workspace picker after the SSH prompt.
 
 `my-project` is the new workspace ID. Leave `--ide` unset for DevPod's normal
 IDE selection, or supply that option to choose a different IDE. The local source
