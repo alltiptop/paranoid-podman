@@ -150,7 +150,7 @@ Die genauen Schnittstellen beschreiben die
 
 ## Installation
 
-Erforderlich sind Linux mit rootless Podman 6.1.x, `podman-compose` 1.6.x,
+Erforderlich sind Linux mit rootless Podman 6.1.0+, `podman-compose` 1.6.x,
 Python ab 3.10 mit Unterstützung für virtuelle Umgebungen und Bash. Für DevPod
 benötigen Sie zusätzlich DevPod und die OpenSSH-Clientprogramme.
 DevPod 0.6.15 wurde getestet; andere Versionen werden akzeptiert.
@@ -386,14 +386,10 @@ Die Kontexteinstellungen gelten für alle Workspaces dieses Kontexts.
 | --- | --- |
 | Betriebssystem | Linux |
 | Python | 3.10 und neuer |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose-Provider | `podman-compose` 1.6.x über `podman compose` |
 | DevPod | Mit 0.6.15 getestet; andere Versionen werden akzeptiert; geprüfte Docker-/Compose-Befehle und IDE-Grenzen siehe oben |
 | Docker Compose v2 | Nicht unterstützt |
-
-Der Installer lehnt nicht geprüfte Podman- oder Compose-Major/Minor-Serien ab.
-Wrapper hängen vom CLI-Verhalten des Providers ab; jede neue Serie erfordert
-daher Prüfung und Kompatibilitätstests.
 
 Die Kompatibilität anderer DevPod-Versionen wurde noch nicht geprüft. Die Prüfungen
 für den Zugriff auf Zugangsdaten und zulässige Befehle bleiben aktiv.

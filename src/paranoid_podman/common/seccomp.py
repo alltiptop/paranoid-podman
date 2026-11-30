@@ -8,7 +8,7 @@ from paranoid_podman.common.layout import PACKAGE_ROOT
 CHROMIUM_SECURITY_OPTION = "seccomp=chromium"
 CHROMIUM_PROFILE = PACKAGE_ROOT / "profiles" / "chromium.json"
 CHROMIUM_PROFILE_SHA256 = (
-    "b974a98ecb25b56323f00c67437aa87b5e64beb3698f706062a03877218c1f94"
+    "a719805634da4cbd420c7dc72442d41ff4d28b8fdf843507cd901d5d61a411dc"
 )
 
 

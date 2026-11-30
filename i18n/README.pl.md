@@ -144,7 +144,7 @@ Dokładne interfejsy opisują
 
 ## Instalacja
 
-Potrzebne są Linux z rootless Podman 6.1.x, `podman-compose` 1.6.x, Python 3.10
+Potrzebne są Linux z rootless Podman 6.1.0+, `podman-compose` 1.6.x, Python 3.10
 lub nowszy z obsługą środowisk wirtualnych oraz Bash. Dla DevPod potrzebne są też
 DevPod i narzędzia klienckie OpenSSH. Przetestowano DevPod 0.6.15;
 inne wersje są akceptowane. W repozytorium, jako zwykły użytkownik:
@@ -368,14 +368,10 @@ Ustawienia kontekstu dotyczą wszystkich jego środowisk pracy.
 | --- | --- |
 | System operacyjny | Linux |
 | Python | 3.10 i nowszy |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Provider Compose | `podman-compose` 1.6.x przez `podman compose` |
 | DevPod | Przetestowano 0.6.15; inne wersje są akceptowane; sprawdzone polecenia Docker/Compose i ograniczenia IDE powyżej |
 | Docker Compose v2 | Nieobsługiwany |
-
-Installer odrzuca niesprawdzoną serię major/minor Podman lub Compose. Wrappery
-zależą od zachowania CLI providera, dlatego każda nowa seria wymaga przeglądu i
-testów zgodności.
 
 Zgodność innych wersji DevPod nie została jeszcze zweryfikowana. Kontrole dostępu
 do danych uwierzytelniających i dozwolonych poleceń pozostają aktywne.

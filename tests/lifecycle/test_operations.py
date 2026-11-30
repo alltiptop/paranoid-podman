@@ -336,12 +336,12 @@ class LifecycleIntegrationTests(support.LifecycleFixture):
         self.assertTrue((self.install_root / ".install.json").is_file())
 
     def test_unsupported_provider_version_fails_before_writing(self):
-        self.write_provider(self.podman, "podman", version="7.0.0")
+        self.write_provider(self.podman, "podman", version="0.0.0")
 
         result = self.install()
 
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("unsupported Podman series", result.stderr)
+        self.assertIn("(found 0.0.0)", result.stderr)
         self.assertFalse(self.install_root.exists())
 
     def test_optional_devpod_in_bindir_is_wrapped_updated_and_restored(self):

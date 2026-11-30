@@ -139,7 +139,7 @@ PODMAN_GUARD_PROTECT_GIT=0 podman compose up
 
 ## התקנה
 
-נדרשים Linux עם Podman במצב rootless בגרסה 6.1.x,‏ `podman-compose` בגרסה
+נדרשים Linux עם Podman במצב rootless בגרסה 6.1.0+,‏ `podman-compose` בגרסה
 1.6.x,‏ Python 3.10 ומעלה עם תמיכה בסביבות וירטואליות ו־Bash. לשימוש ב־DevPod
 נדרשים גם DevPod וכלי לקוח OpenSSH. גרסת DevPod 0.6.15 נבדקה; גם גרסאות
 אחרות מתקבלות. מתוך המאגר, בחשבון המשתמש הרגיל:
@@ -360,13 +360,10 @@ paranoid-podman devpod key stop WORKSPACE
 | --- | --- |
 | מערכת הפעלה | Linux |
 | Python | 3.10 ומעלה |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose provider | `podman-compose` 1.6.x דרך `podman compose` |
 | DevPod | נבדק עם 0.6.15; גרסאות אחרות מתקבלות; פקודות Docker/Compose שנבדקו ומגבלות IDE מפורטות למעלה |
 | Docker Compose v2 | לא נתמך |
-
-ה-installer דוחה סדרת major/minor של Podman או Compose שלא נבדקה. ה-wrappers
-תלויים בהתנהגות ה-CLI של ה-provider, ולכן כל סדרה חדשה דורשת סקירה ובדיקות תאימות.
 
 התאימות של גרסאות DevPod אחרות עדיין לא נבדקה. בדיקות הגישה לפרטי הזדהות
 ולפקודות המותרות ממשיכות לפעול.

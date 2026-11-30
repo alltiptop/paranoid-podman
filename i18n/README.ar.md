@@ -140,7 +140,7 @@ PODMAN_GUARD_PROTECT_GIT=0 podman compose up
 
 ## التثبيت
 
-تحتاج إلى Linux مع Podman بنمط rootless 6.1.x و`podman-compose` 1.6.x، وPython
+تحتاج إلى Linux مع Podman بنمط rootless 6.1.0+ و`podman-compose` 1.6.x، وPython
 3.10 أو أحدث مع دعم البيئات الافتراضية، وBash. لاستخدام DevPod تحتاج أيضاً إلى
 DevPod وأدوات عميل OpenSSH. اختُبرت نسخة DevPod 0.6.15؛ وتُقبل النسخ الأخرى.
 من مجلد المستودع، بحساب المستخدم العادي:
@@ -356,13 +356,10 @@ paranoid-podman devpod key stop WORKSPACE
 | --- | --- |
 | نظام التشغيل | Linux |
 | Python | 3.10 والأحدث |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose provider | `podman-compose` 1.6.x عبر `podman compose` |
 | DevPod | اختُبرت 0.6.15؛ وتُقبل النسخ الأخرى؛ أوامر Docker/Compose المدققة وقيود IDE موضحة أعلاه |
 | Docker Compose v2 | غير مدعوم |
-
-يرفض المثبّت سلسلة major/minor غير مدققة من Podman أو Compose. تعتمد الأغلفة
-على سلوك provider CLI، لذلك تحتاج كل سلسلة جديدة إلى مراجعة واختبارات توافق.
 
 لم يُتحقق بعد من توافق نسخ DevPod الأخرى. وتظل فحوص الوصول إلى بيانات الاعتماد
 والأوامر المسموح بها سارية.

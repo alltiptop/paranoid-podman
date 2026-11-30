@@ -86,7 +86,7 @@ sources:
 - the OCI runtime, user-namespace implementation, filesystem, and kernel; and
 - the correctness of this wrapper's own parsing and policy code.
 
-The installer restricts Podman and Compose to reviewed major/minor series.
+The installer requires rootless Podman 6.1.0 or newer and podman-compose 1.6.x.
 DevPod 0.6.15 is the tested version; other versions are accepted without a
 compatibility guarantee. Credential and command checks still apply.
 

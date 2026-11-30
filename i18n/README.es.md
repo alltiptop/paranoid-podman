@@ -150,7 +150,7 @@ Las interfaces exactas están en
 
 ## Instalación
 
-Necesita Linux con Podman rootless 6.1.x, `podman-compose` 1.6.x, Python 3.10 o
+Necesita Linux con Podman rootless 6.1.0+, `podman-compose` 1.6.x, Python 3.10 o
 posterior con soporte de entornos virtuales y Bash. Para DevPod, necesita también
 DevPod y las herramientas cliente de OpenSSH. Se ha probado DevPod 0.6.15;
 se aceptan otras versiones. Desde el repositorio, como usuario normal:
@@ -379,14 +379,10 @@ privadas. Los ajustes del contexto afectan a todos sus espacios de trabajo.
 | --- | --- |
 | Sistema operativo | Linux |
 | Python | 3.10 y posterior |
-| Podman | 6.1.x sin root |
+| Podman | 6.1.0+ sin root |
 | Proveedor Compose | `podman-compose` 1.6.x mediante `podman compose` |
 | DevPod | Probado con 0.6.15; se aceptan otras versiones; comandos Docker/Compose revisados y límites de IDE indicados arriba |
 | Docker Compose v2 | No admitido |
-
-El instalador rechaza una serie major/minor de Podman o Compose no revisada. Los
-wrappers dependen del comportamiento de la CLI del proveedor, por lo que cada
-serie nueva requiere revisión y pruebas de compatibilidad.
 
 La compatibilidad de otras versiones de DevPod aún no se ha verificado. Las
 comprobaciones de acceso a credenciales y comandos permitidos siguen activas.

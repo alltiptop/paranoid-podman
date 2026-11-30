@@ -7,12 +7,16 @@ from paranoid_podman.common.diagnostics import print_violation
 from paranoid_podman.common.errors import ViolationCategory
 from paranoid_podman.podman.arguments import printable_option
 from paranoid_podman.podman.build import build_command
+from paranoid_podman.podman.catalog import (
+    ADMIN_EFFECTS,
+    ALIASES,
+    GROUP_PATHS,
+    command_path,
+    help_topic,
+)
 from paranoid_podman.podman.commands import (
     build_info_command,
     build_inspect_command,
-    build_logs_command,
-    build_ps_command,
-    build_pull_or_push_command,
     build_remove_command,
     build_stop_command,
     build_tag_command,
@@ -24,7 +28,9 @@ from paranoid_podman.podman.execution import (
     execute_copy,
     execute_exec,
     execute_start,
+    require_current_policy_container,
 )
+from paranoid_podman.podman.queries import FORMS, checked_operand_positions
 from paranoid_podman.podman.runtime import build_run_create_command
 from paranoid_podman.podman.settings import REAL_PODMAN, validate_configuration
 
@@ -41,17 +47,42 @@ def dispatch(argv: list[str]) -> NoReturn:
     ):
         debug_exec([REAL_PODMAN, *argv])
 
+    topic = help_topic(argv)
+    if topic is not None:
+        debug_exec([REAL_PODMAN, "help", *topic])
+
+    path = command_path(argv)
+    spelling = " ".join(path)
+    arguments = argv[len(path) :]
+    command = ALIASES.get(spelling, spelling)
+    if command in FORMS:
+        operands = checked_operand_positions(command, arguments)
+        if command in {
+            "attach",
+            "export",
+            "healthcheck run",
+            "init",
+            "kill",
+            "pause",
+            "rename",
+            "restart",
+            "unpause",
+        }:
+            targets = operands[:1] if command == "rename" else operands
+            for position in targets:
+                arguments[position] = require_current_policy_container(
+                    arguments[position], resolve_id=True
+                )
+        debug_exec([REAL_PODMAN, *path, *arguments])
+
+    if command != spelling:
+        argv = [*command.split(), *arguments]
+
     if argv[0] in {"run", "create"}:
         debug_exec(build_run_create_command(argv, 0))
 
     if len(argv) >= 2 and argv[0] == "container" and argv[1] in {"run", "create"}:
         debug_exec(build_run_create_command(argv, 1))
-
-    if argv[0] == "ps":
-        debug_exec(build_ps_command(argv, 0))
-
-    if len(argv) >= 2 and argv[0] == "container" and argv[1] in {"ls", "ps"}:
-        debug_exec(build_ps_command(argv, 1))
 
     if argv[0] == "inspect":
         debug_exec(build_inspect_command(argv, 0))
@@ -77,20 +108,11 @@ def dispatch(argv: list[str]) -> NoReturn:
     if len(argv) >= 2 and argv[0] == "container" and argv[1] == "stop":
         debug_exec(build_stop_command(argv, 1))
 
-    if argv[0] == "logs":
-        debug_exec(build_logs_command(argv, 0))
-
-    if len(argv) >= 2 and argv[0] == "container" and argv[1] == "logs":
-        debug_exec(build_logs_command(argv, 1))
-
     if argv[0] == "exec":
         execute_exec(argv, 0)
 
     if len(argv) >= 2 and argv[0] == "container" and argv[1] == "exec":
         execute_exec(argv, 1)
-
-    if argv[0] in {"pull", "push"}:
-        debug_exec(build_pull_or_push_command(argv))
 
     if argv[0] == "tag":
         debug_exec(build_tag_command(argv))
@@ -120,6 +142,11 @@ def dispatch(argv: list[str]) -> NoReturn:
         reject(
             f"blocked global option {printable_option(argv[0])}; "
             "guarded commands do not accept Podman global overrides",
+            category=ViolationCategory.POLICY,
+        )
+    if path and path not in GROUP_PATHS and path[0] in ADMIN_EFFECTS:
+        reject(
+            f"blocked host administration: {ADMIN_EFFECTS[path[0]]}",
             category=ViolationCategory.POLICY,
         )
     reject(

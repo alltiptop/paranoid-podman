@@ -1,6 +1,7 @@
 """Provider queries, provenance sequencing, Compose delegation, and final execve."""
 
 import os
+import re
 import subprocess
 import sys
 from typing import NoReturn
@@ -40,7 +41,9 @@ def debug_exec(cmd: list[str]) -> NoReturn:
         )
 
 
-def require_current_policy_container(reference: str) -> None:
+def require_current_policy_container(
+    reference: str, *, resolve_id: bool = False
+) -> str:
     """Reject containers that were not created by the current guard policy."""
 
     command = [
@@ -48,7 +51,7 @@ def require_current_policy_container(reference: str) -> None:
         "container",
         "inspect",
         "--format",
-        provenance_inspect_format(),
+        ("{{.ID}}\t" if resolve_id else "") + provenance_inspect_format(),
         reference,
     ]
     try:
@@ -70,12 +73,21 @@ def require_current_policy_container(reference: str) -> None:
             "could not verify existing container provenance",
             category=ViolationCategory.INPUT,
         )
-    if result.stdout.strip() != expected_provenance_output():
+    recorded = result.stdout.rstrip("\n")
+    if resolve_id:
+        reference, _, recorded = recorded.partition("\t")
+        if not re.fullmatch(r"[0-9a-f]{64}", reference):
+            reject(
+                "could not verify immutable container ID",
+                category=ViolationCategory.PROVENANCE,
+            )
+    if recorded != expected_provenance_output():
         reject(
             "blocked container not created by the current guard policy; "
             "recreate it or use the real Podman deliberately for cleanup",
             category=ViolationCategory.PROVENANCE,
         )
+    return reference
 
 
 def execute_start(argv: list[str], command_index: int) -> NoReturn:

@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.1.2
+
+- Fix `devpod up` without a workspace argument or `--source` to use the current
+  project directory, including when `--id` supplies a custom workspace name.
+  This avoids opening DevPod's existing-workspace picker after the SSH prompt.
+- Add regression coverage for implicit and explicit workspace sources, and
+  update local-workspace instructions in the documentation and all README
+  translations.
+
 ## v0.1.1
 
 - Support Compose local-driver bind volumes with `type: none`, `o: bind`, and

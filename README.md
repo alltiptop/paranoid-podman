@@ -136,7 +136,7 @@ For the exact interfaces, see
 
 ## Install
 
-You need Linux with rootless Podman 6.1.x, `podman-compose` 1.6.x, Python 3.10
+You need Linux with rootless Podman 6.1.0+, `podman-compose` 1.6.x, Python 3.10
 or newer with virtual-environment support, and Bash. If you use DevPod, install
 DevPod and the OpenSSH client tools too. DevPod 0.6.15 is the tested version;
 other versions are accepted.
@@ -242,7 +242,10 @@ podman compose down
 ```
 
 `docker`, `podman-compose`, and `docker-compose` aliases are installed for
-compatible workflows. Commands outside the reviewed interface are denied; use
+compatible workflows. Use `podman machine ls` to list VMs, `podman images` to
+list local images, and `podman help COMMAND` to look up a command.
+The [direct command policy](docs/direct-policy.md#command-boundary) lists the
+supported forms across Podman command groups. Commands outside it are denied; use
 the real Podman binary deliberately for host administration.
 
 Direct Podman and Compose rejections exit with code 125. A highlighted `BLOCKED`,
@@ -380,12 +383,11 @@ behavior and remaining acceptance gates.
 | --- | --- |
 | Operating system | Linux |
 | Python | 3.10 and newer |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose provider | `podman-compose` 1.6.x through `podman compose` |
 | DevPod | Tested with 0.6.15; other versions accepted; reviewed Docker/Compose command forms and IDE limits above |
 | Docker Compose v2 | Not supported |
 
-The installer rejects an unreviewed Podman or Compose major/minor series.
 DevPod versions are not restricted to 0.6.15; compatibility with other versions
 has not been verified. Credential and command checks still apply.
 

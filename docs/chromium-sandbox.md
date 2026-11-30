@@ -74,13 +74,13 @@ can still prevent startup; passing policy tests alone is not browser proof.
 ## Profile provenance and maintenance
 
 `src/paranoid_podman/profiles/chromium.json` derives from the system
-`/usr/share/containers/seccomp.json` supplied by `containers-common 1:0.69.1-1`
+`/usr/share/containers/seccomp.json` supplied by `containers-common 1:0.70.0-2`
 on the validation host, based on the
-[containers/common seccomp profile](https://github.com/containers/common/blob/v0.69.1/pkg/seccomp/seccomp.json).
+[containers/common seccomp profile](https://github.com/podman-container-tools/container-libs/blob/common/v0.70.0/common/pkg/seccomp/seccomp.json).
 The baseline file's SHA-256 is
-`9b755202516aee4b45d9d411ab800c20fe4f7af97166a93b7f07d5b16c1a4ecd`.
+`039d45b328c334bd5fc58f8cc5c5c6d291676982fd260307a103358d1bfc807a`.
 The bundled derivative's SHA-256 is
-`b974a98ecb25b56323f00c67437aa87b5e64beb3698f706062a03877218c1f94`.
+`a719805634da4cbd420c7dc72442d41ff4d28b8fdf843507cd901d5d61a411dc`.
 
 The upstream profile is Apache-2.0 licensed; the license is shipped alongside
 it as `profiles/LICENSE-APACHE`. The change is limited to the `chroot` rules

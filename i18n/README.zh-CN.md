@@ -119,7 +119,7 @@ Compose 诊断不会输出已解析的环境变量值或 provider 原始错误�
 
 ## 安装
 
-需要 Linux、rootless Podman 6.1.x、`podman-compose` 1.6.x、支持虚拟环境的
+需要 Linux、rootless Podman 6.1.0+、`podman-compose` 1.6.x、支持虚拟环境的
 Python 3.10 或更新版本以及 Bash。如需 DevPod，还需要 DevPod 和 OpenSSH
 客户端工具。已测试 DevPod 0.6.15；其他版本也可使用。在仓库目录中，以普通用户运行：
 
@@ -312,12 +312,10 @@ paranoid-podman devpod key stop WORKSPACE
 | --- | --- |
 | 操作系统 | Linux |
 | Python | 3.10 及以上 |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose provider | 通过 `podman compose` 使用 `podman-compose` 1.6.x |
 | DevPod | 已测试 0.6.15；接受其他版本；经过审核的 Docker/Compose 命令和 IDE 限制见上文 |
 | Docker Compose v2 | 不支持 |
-
-安装程序会拒绝未经审核的 Podman 或 Compose major/minor 系列。Wrapper 依赖 provider 的 CLI 行为，因此每个新系列都需要重新审核和进行兼容性测试。
 
 其他 DevPod 版本的兼容性尚未验证。凭据访问和允许命令的检查仍然有效。
 
