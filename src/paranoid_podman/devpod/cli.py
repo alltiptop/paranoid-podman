@@ -38,6 +38,14 @@ def run_devpod(arguments: list[str] | None = None) -> int:
     ):
         os.execve(str(real_devpod), [str(real_devpod), *argv], os.environ.copy())
         return 126
+    if (
+        command == "up"
+        and devpod_arguments.workspace_operand(argv, command_index) is None
+        and not devpod_arguments.option_value(argv, "--source")
+    ):
+        # Keep DevPod on the folder selected for SSH protection, bypassing its
+        # unrelated workspace picker when no source was supplied.
+        argv.insert(command_index + 1, ".")
     workspace = devpod_arguments.workspace_from_arguments(argv, command_index)
     if devpod_arguments.option_value(argv, "--context") is None:
         workspace = devpod_context.resolve_selected_context(real_devpod, workspace)

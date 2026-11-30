@@ -10,8 +10,60 @@ import unittest
 import uuid
 from pathlib import Path
 
+from paranoid_podman.podman.catalog import COMMAND_PATHS, GROUP_PATHS
+
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 GUARD = PROJECT_ROOT / "bin" / "podman"
+
+
+@unittest.skipUnless(
+    os.environ.get("PARANOID_PODMAN_RUN_ROOTLESS_TESTS") == "1",
+    "real Podman command inventory",
+)
+class PodmanCommandInventoryTests(unittest.TestCase):
+    def test_provider_commands_and_aliases_have_a_policy_decision(self):
+        # Only the help dispatcher runs, including for administration commands.
+        provider = os.environ.get("PARANOID_PODMAN_REAL_PODMAN", "/usr/bin/podman")
+        with tempfile.TemporaryDirectory() as directory:
+            env = {
+                "PATH": os.defpath,
+                "LANG": "C",
+                "HOME": directory,
+                "XDG_RUNTIME_DIR": directory,
+            }
+
+            def help_text(path):
+                return subprocess.run(
+                    [provider, "help", *path],
+                    env=env,
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=15,
+                ).stdout
+
+            for group in [(), *sorted(GROUP_PATHS)]:
+                output = help_text(group)
+                section = output.partition("Available Commands:\n")[2].partition(
+                    "\n\n"
+                )[0]
+                if not group:
+                    self.assertIn("machine", section, "Podman help layout changed")
+                for child in re.findall(
+                    r"^  ([a-z][a-z0-9-]+)\s", section, re.MULTILINE
+                ):
+                    path = (*group, child)
+                    self.assertIn(
+                        path, COMMAND_PATHS, f"review new Podman command {path}"
+                    )
+                    child_help = help_text(path)
+                    aliases = (
+                        child_help.partition("Aliases:\n")[2]
+                        .partition("\n\n")[0]
+                        .strip()
+                    )
+                    for alias in aliases.split(", ") if aliases else ():
+                        self.assertIn((*group, alias), COMMAND_PATHS)
 
 
 class RootlessPodmanIntegrationTests(unittest.TestCase):

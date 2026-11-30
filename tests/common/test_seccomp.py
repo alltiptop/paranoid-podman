@@ -21,11 +21,11 @@ class ChromiumSeccompTests(unittest.TestCase):
         for key in ("args", "includes", "excludes"):
             self.assertFalse(rule[key])
         profile["syscalls"].remove(rule)
-        # containers-common 0.69.1 baseline, removing only its chroot rules.
+        # containers-common 0.70.0 baseline, removing only its chroot rules.
         canonical = json.dumps(profile, sort_keys=True, separators=(",", ":"))
         self.assertEqual(
             hashlib.sha256(canonical.encode()).hexdigest(),
-            "70c40a12729f16c634152fcc74bc923b11b8b6ee4454e91b7df0a620ca7c372b",
+            "6cd74dc6798275ba709238852ffa3ea5f7b651026e61b87191eb1ba0ff6d225a",
         )
         self.assertEqual(profile["defaultAction"], "SCMP_ACT_ERRNO")
         self.assertEqual(

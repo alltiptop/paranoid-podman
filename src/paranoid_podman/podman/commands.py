@@ -5,6 +5,7 @@ import re
 import stat
 from pathlib import Path
 
+from paranoid_podman.common.build_inputs import is_safe_image_reference
 from paranoid_podman.common.environment import is_sensitive_env_key
 from paranoid_podman.common.errors import ViolationCategory
 from paranoid_podman.podman.arguments import printable_option
@@ -18,134 +19,49 @@ from paranoid_podman.podman.validation import (
 )
 
 
-def build_ps_command(argv: list[str], command_index: int) -> list[str]:
-    arguments = argv[command_index + 1 :]
-    flag_options = {"-a", "-q", "--all", "--no-trunc", "--quiet", "--size"}
-    value_options = {"-f", "-n", "--filter", "--format", "--last"}
-    short_flags = {"a", "q"}
-    forwarded: list[str] = []
-    index = 0
-    while index < len(arguments):
-        argument = arguments[index]
-        if argument in flag_options:
-            forwarded.append(argument)
-            index += 1
-            continue
-        if (
-            len(argument) > 2
-            and argument.startswith("-")
-            and not argument.startswith("--")
-            and all(flag in short_flags for flag in argument[1:])
-        ):
-            forwarded.append(argument)
-            index += 1
-            continue
-        if argument in value_options:
-            if index + 1 >= len(arguments):
-                reject(
-                    f"missing value for {argument}", category=ViolationCategory.INPUT
-                )
-            value = arguments[index + 1]
-            validate_inspection_value(value, "container-list option")
-            if argument in {"-n", "--last"} and (
-                not value.isdigit() or int(value) > 10_000
-            ):
-                reject(
-                    "blocked invalid container-list limit",
-                    category=ViolationCategory.INPUT,
-                )
-            forwarded.extend((argument, value))
-            index += 2
-            continue
-        if argument.startswith("--") and "=" in argument:
-            option, value = argument.split("=", 1)
-            if option not in value_options:
-                reject(
-                    "blocked unreviewed container-list option",
-                    category=ViolationCategory.UNSUPPORTED,
-                )
-            validate_inspection_value(value, "container-list option")
-            if option == "--last" and (not value.isdigit() or int(value) > 10_000):
-                reject(
-                    "blocked invalid container-list limit",
-                    category=ViolationCategory.INPUT,
-                )
-            forwarded.append(argument)
-            index += 1
-            continue
-        reject(
-            "blocked unreviewed container-list option",
-            category=ViolationCategory.UNSUPPORTED,
-        )
-    return [REAL_PODMAN, *argv[: command_index + 1], *forwarded]
-
-
 def build_inspect_command(
     argv: list[str],
     command_index: int,
     forced_type: str | None = None,
 ) -> list[str]:
-    arguments = argv[command_index + 1 :]
-    forwarded: list[str] = []
+    object_types = {"container", "image", "volume", "network", "pod", "artifact", "all"}
     inspect_type = forced_type
     targets: list[str] = []
-    index = 0
-    while index < len(arguments):
-        argument = arguments[index]
-        if not argument.startswith("-"):
-            targets = arguments[index:]
-            break
-        if argument in {"-s", "--size"}:
-            forwarded.append(argument)
-            index += 1
-            continue
-        if argument in {"-f", "--format", "--type"}:
-            if index + 1 >= len(arguments):
-                reject(
-                    f"missing value for {argument}", category=ViolationCategory.INPUT
-                )
-            value = arguments[index + 1]
-            validate_inspection_value(value, "inspect option")
-            if argument == "--type":
-                if forced_type is not None or value not in {"container", "image"}:
-                    reject(
-                        "blocked unreviewed inspect object type",
-                        category=ViolationCategory.UNSUPPORTED,
-                    )
-                inspect_type = value
-            forwarded.extend((argument, value))
-            index += 2
-            continue
-        if argument.startswith("--") and "=" in argument:
-            option, value = argument.split("=", 1)
-            if option not in {"--format", "--type"}:
+    latest = False
+    options = True
+    arguments = iter(argv[command_index + 1 :])
+    for argument in arguments:
+        if options and argument == "--":
+            options = False
+        elif not options or not argument.startswith("-"):
+            targets.append(argument)
+        elif argument in {"-s", "--size", "-l", "--latest"}:
+            latest |= argument in {"-l", "--latest"}
+        else:
+            option, separator, value = argument.partition("=")
+            if option not in {"-f", "--format", "-t", "--type"}:
                 reject(
                     "blocked unreviewed inspect option",
                     category=ViolationCategory.UNSUPPORTED,
                 )
+            if not separator:
+                value = next(arguments, "")
             validate_inspection_value(value, "inspect option")
-            if option == "--type":
-                if forced_type is not None or value not in {"container", "image"}:
+            if option in {"-t", "--type"}:
+                if forced_type is not None or value not in object_types:
                     reject(
                         "blocked unreviewed inspect object type",
                         category=ViolationCategory.UNSUPPORTED,
                     )
                 inspect_type = value
-            forwarded.append(argument)
-            index += 1
-            continue
-        reject(
-            "blocked unreviewed inspect option", category=ViolationCategory.UNSUPPORTED
-        )
-
-    if not targets:
+    if not targets and not latest:
         reject("missing inspect object", category=ViolationCategory.INPUT)
     for target in targets:
-        if inspect_type == "image":
+        if inspect_type in {"image", "artifact"}:
             validate_image_reference(target)
-        else:
+        elif inspect_type not in {None, "all"} or not is_safe_image_reference(target):
             validate_container_reference(target)
-    return [REAL_PODMAN, *argv[: command_index + 1], *forwarded, *targets]
+    return [REAL_PODMAN, *argv]
 
 
 def build_info_command(argv: list[str]) -> list[str]:
@@ -202,47 +118,6 @@ def build_stop_command(argv: list[str], command_index: int) -> list[str]:
     for target in targets:
         validate_container_reference(target)
     return [REAL_PODMAN, *argv[: command_index + 1], *forwarded, *targets]
-
-
-def build_logs_command(argv: list[str], command_index: int) -> list[str]:
-    arguments = argv[command_index + 1 :]
-    forwarded: list[str] = []
-    target: str | None = None
-    index = 0
-    while index < len(arguments):
-        argument = arguments[index]
-        if not argument.startswith("-"):
-            if index != len(arguments) - 1:
-                reject(
-                    "blocked extra container-log target",
-                    category=ViolationCategory.POLICY,
-                )
-            target = argument
-            break
-        if argument in {"-f", "-t", "--details", "--follow", "--timestamps"}:
-            forwarded.append(argument)
-            index += 1
-            continue
-        if argument in {"-n", "--since", "--tail", "--until"}:
-            if index + 1 >= len(arguments):
-                reject(
-                    f"missing value for {argument}", category=ViolationCategory.INPUT
-                )
-            value = arguments[index + 1]
-            validate_inspection_value(value, "log option")
-            forwarded.extend((argument, value))
-            index += 2
-            continue
-        if argument.startswith(("--since=", "--tail=", "--until=")):
-            validate_inspection_value(argument.split("=", 1)[1], "log option")
-            forwarded.append(argument)
-            index += 1
-            continue
-        reject("blocked unreviewed log option", category=ViolationCategory.UNSUPPORTED)
-    if target is None:
-        reject("missing container for logs", category=ViolationCategory.INPUT)
-    validate_container_reference(target)
-    return [REAL_PODMAN, *argv[: command_index + 1], *forwarded, target]
 
 
 def validate_exec_user(value: str) -> None:
@@ -360,18 +235,9 @@ def build_exec_command(argv: list[str], command_index: int) -> ExecCommand:
         )
     validate_container_reference(remaining[0])
     return ExecCommand(
-        remaining[0], [REAL_PODMAN, *argv[: command_index + 1], *forwarded, *remaining]
+        [REAL_PODMAN, *argv[: command_index + 1], *forwarded, *remaining],
+        command_index + 2 + len(forwarded),
     )
-
-
-def build_pull_or_push_command(argv: list[str]) -> list[str]:
-    if len(argv) != 2:
-        reject(
-            f"blocked unreviewed {argv[0]} option",
-            category=ViolationCategory.UNSUPPORTED,
-        )
-    validate_image_reference(argv[1])
-    return [REAL_PODMAN, *argv]
 
 
 def build_tag_command(argv: list[str]) -> list[str]:

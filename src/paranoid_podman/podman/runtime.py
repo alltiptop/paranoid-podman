@@ -56,10 +56,27 @@ SAFE_NETWORKS = {"bridge", "none", "pasta", "slirp4netns"}
 PRIVATE_NAMESPACE_OPTIONS = {"--cgroupns", "--ipc", "--pid", "--uts"}
 
 
-def check_runtime_arg(flag: str, value: str | None, project_dir: Path) -> CheckedOption:
+def check_runtime_arg(
+    flag: str, value: str | None, project_dir: Path, *, machine: bool = False
+) -> CheckedOption:
     if value is None or value == "":
         reject(f"missing value for {flag}", category=ViolationCategory.INPUT)
 
+    if flag in {"--device", "--cap-add"}:
+        expected = "/dev/net/tun" if flag == "--device" else "NET_ADMIN"
+        if not machine or value != expected:
+            reject(
+                "blocked device or capability addition",
+                category=ViolationCategory.PRIVILEGE,
+            )
+    if machine and (
+        flag == "--env-file"
+        or (flag == "--security-opt" and value == CHROMIUM_SECURITY_OPTION)
+    ):
+        reject(
+            "file-backed option unavailable for Machine",
+            category=ViolationCategory.POLICY,
+        )
     if flag in {"-e", "--env"}:
         return normalize_environment(value)
     if flag == "--env-file":
@@ -68,9 +85,9 @@ def check_runtime_arg(flag: str, value: str | None, project_dir: Path) -> Checke
         validate_label(value)
         return CheckedOption(value)
     if flag in {"-v", "--volume"}:
-        return normalize_volume(value, project_dir)
+        return normalize_volume(value, project_dir, machine=machine)
     if flag == "--mount":
-        return normalize_mount(value, project_dir)
+        return normalize_mount(value, project_dir, machine=machine)
     if flag == "--tmpfs":
         target = normalize_container_path(value)
         return CheckedOption(target, mount=MountPolicy(target))
@@ -286,7 +303,9 @@ def validate_runtime_networks(runtime: list[str]) -> None:
         )
 
 
-def build_run_create_command(argv: list[str], subcmd_index: int) -> list[str]:
+def build_run_create_command(
+    argv: list[str], subcmd_index: int, *, machine: bool = False
+) -> list[str]:
     before = argv[: subcmd_index + 1]
     after = argv[subcmd_index + 1 :]
     runtime: list[str] = []
@@ -311,7 +330,9 @@ def build_run_create_command(argv: list[str], subcmd_index: int) -> list[str]:
         if a in VALUE_OPTIONS:
             if i + 1 >= len(after):
                 reject(f"missing value for {a}", category=ViolationCategory.INPUT)
-            checked = check_runtime_arg(a, after[i + 1], current_project)
+            checked = check_runtime_arg(
+                a, after[i + 1], current_project, machine=machine
+            )
             append_checked_option(runtime, mounts, a, checked, "separate")
             i += 2
             continue
@@ -319,7 +340,9 @@ def build_run_create_command(argv: list[str], subcmd_index: int) -> list[str]:
         if a.startswith("--") and "=" in a:
             option, val = a.split("=", 1)
             if option in VALUE_OPTIONS:
-                checked = check_runtime_arg(option, val, current_project)
+                checked = check_runtime_arg(
+                    option, val, current_project, machine=machine
+                )
                 append_checked_option(runtime, mounts, option, checked, "long")
                 i += 1
                 continue
@@ -365,7 +388,9 @@ def build_run_create_command(argv: list[str], subcmd_index: int) -> list[str]:
                     "blocked malformed short runtime option",
                     category=ViolationCategory.INPUT,
                 )
-            checked = check_runtime_arg(short_option, short_value, current_project)
+            checked = check_runtime_arg(
+                short_option, short_value, current_project, machine=machine
+            )
             append_checked_option(runtime, mounts, short_option, checked, "short")
             i += 1
             continue
@@ -381,6 +406,27 @@ def build_run_create_command(argv: list[str], subcmd_index: int) -> list[str]:
             category=ViolationCategory.UNSUPPORTED,
         )
 
+    if machine:
+        options = list(runtime_options(runtime))
+        additions = [flag for flag, _ in options if flag in {"--device", "--cap-add"}]
+        if additions:
+            if sorted(additions) != ["--cap-add", "--device"]:
+                reject(
+                    "Machine TUN requires one --device=/dev/net/tun and one --cap-add=NET_ADMIN",
+                    category=ViolationCategory.PRIVILEGE,
+                )
+            networks = [
+                value for flag, value in options if flag in {"--network", "--net"}
+            ]
+            if networks and (len(networks) != 1 or networks[0] not in SAFE_NETWORKS):
+                reject(
+                    "Machine TUN requires a private container network",
+                    category=ViolationCategory.NETWORK,
+                )
+            if not networks:
+                runtime.append("--network=pasta")
+            if not has_arg(runtime, {"--cap-drop"}):
+                runtime.append("--cap-drop=ALL")
     validate_runtime_networks(runtime)
     validate_mount_layout(mounts)
     if not image_cmd:

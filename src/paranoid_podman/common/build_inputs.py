@@ -233,6 +233,19 @@ def validate_build_inputs(context: Path, dockerfile: Path) -> None:
 def is_safe_image_reference(value: str) -> bool:
     """Accept normal registry/image references while rejecting file transports."""
 
+    transport, separator, _ = value.partition(":")
+    if separator and transport in {
+        "containers-storage",
+        "dir",
+        "docker-archive",
+        "docker-daemon",
+        "oci",
+        "oci-archive",
+        "ostree",
+        "sif",
+        "tarball",
+    }:
+        return False
     if re.fullmatch(r"(?:sha256:)?[0-9a-fA-F]{64}", value):
         return True
     component = r"[a-z0-9]+(?:[._-][a-z0-9]+)*"

@@ -1,4 +1,4 @@
-"""Installation format, public entry points, and reviewed provider versions."""
+"""Installation format, public entry points, and provider version requirements."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ ENTRY_POINTS = (
     "paranoid-podman",
 )
 DEVPOD_ENTRY_POINTS = ("devpod",)
-SUPPORTED_PODMAN_SERIES = (6, 1)
+MIN_PODMAN_VERSION = (6, 1, 0)
 SUPPORTED_COMPOSE_SERIES = (1, 6)
 PODMAN_VERSION_PATTERN = re.compile(
     r"^\s*podman(?:\s+version)?\s+v?(\d+)\.(\d+)(?:\.(\d+))?\s*$",

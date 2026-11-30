@@ -59,7 +59,7 @@ Das Design ist bewusst geradlinig:
 
 | Eingabe oder Verhalten | Aktion |
 | --- | --- |
-| Privilegierter Modus, Host- oder verbundene Namespaces, zusätzliche Capabilities, Geräte, beliebige Sicherheitsoptionen | Ablehnen |
+| Privilegierter Modus, Host- oder verbundene Namespaces, zusätzliche Capabilities, Geräte, beliebige Sicherheitsoptionen | Ablehnen. In Podman Machine ist `/dev/net/tun` zusammen mit `NET_ADMIN` erlaubt |
 | Podman-/Docker-Engine-Sockets und sensible Runtime-Pfade des Hosts | Ablehnen |
 | Dateisystemwurzel, vollständiges Benutzer-Home, breite Systembäume oder ein Bind-Mount oberhalb des Projekts | Ablehnen |
 | Explizit angegebene einzelne reguläre Dateien und Verzeichnisse | Erlauben und kanonisieren |
@@ -150,7 +150,7 @@ Die genauen Schnittstellen beschreiben die
 
 ## Installation
 
-Erforderlich sind Linux mit rootless Podman 6.1.x, `podman-compose` 1.6.x,
+Erforderlich sind Linux mit rootless Podman 6.1.0+, `podman-compose` 1.6.x,
 Python ab 3.10 mit Unterstützung für virtuelle Umgebungen und Bash. Für DevPod
 benötigen Sie zusätzlich DevPod und die OpenSSH-Clientprogramme.
 DevPod 0.6.15 wurde getestet; andere Versionen werden akzeptiert.
@@ -257,6 +257,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+Unter Linux listet der erste Befehl die VMs auf. Der zweite startet einen VPN-Container in der laufenden Rootless-VM `dev`. Verwenden Sie ein im Gast vorhandenes Image. `--machine` gilt nur für diesen Aufruf.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[Unterstützte Machine-Befehle und Einschränkungen für Netzwerk und Speicher](../docs/direct-policy.md#running-in-a-podman-machine)
 
 Einmalige Compose-Aufgaben unterstützen Profile, `--no-deps` sowie Umgebungs-,
 Benutzer-, Arbeitsverzeichnis- und Portoptionen. `run --build` stoppt bei einem
@@ -371,6 +380,10 @@ interpretiert werden. Wählen Sie IDE-only beim ersten interaktiven `up`:
 `configure` kann die Wahl erst nach Erstellung des DevPod-SSH-Blocks speichern.
 Siehe [lokales Beispiel](../docs/devpod-credentials.md#open-a-local-workspace).
 
+Verwenden Sie für den aktuellen Ordner `devpod up .`. Der Wrapper behandelt
+`devpod up` ohne Workspace oder `--source` ebenfalls als `devpod up .`,
+auch wenn `--id` einen eigenen Workspace-Namen festlegt.
+
 Geschützte Modi schalten auch die automatische Suche nach privaten Schlüsseln ab.
 Die Kontexteinstellungen gelten für alle Workspaces dieses Kontexts.
 
@@ -382,14 +395,10 @@ Die Kontexteinstellungen gelten für alle Workspaces dieses Kontexts.
 | --- | --- |
 | Betriebssystem | Linux |
 | Python | 3.10 und neuer |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose-Provider | `podman-compose` 1.6.x über `podman compose` |
 | DevPod | Mit 0.6.15 getestet; andere Versionen werden akzeptiert; geprüfte Docker-/Compose-Befehle und IDE-Grenzen siehe oben |
 | Docker Compose v2 | Nicht unterstützt |
-
-Der Installer lehnt nicht geprüfte Podman- oder Compose-Major/Minor-Serien ab.
-Wrapper hängen vom CLI-Verhalten des Providers ab; jede neue Serie erfordert
-daher Prüfung und Kompatibilitätstests.
 
 Die Kompatibilität anderer DevPod-Versionen wurde noch nicht geprüft. Die Prüfungen
 für den Zugriff auf Zugangsdaten und zulässige Befehle bleiben aktiv.

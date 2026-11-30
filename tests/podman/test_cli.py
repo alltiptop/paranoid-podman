@@ -32,12 +32,15 @@ PROVIDER_CONTROL_ENV_KEYS = (
     "CONTAINER_PROXY",
     "CONTAINER_SSHKEY",
     "CONTAINERS_CONF",
+    "CONTAINERS_MACHINE_PROVIDER",
     "CONTAINERS_POLICY",
     "CONTAINERS_REGISTRIES_CONF",
     "CONTAINERS_STORAGE_CONF",
     "PODMAN_CONNECTIONS_CONF",
     "PODMAN_GUARD_INSTALLATION_ID",
     "PODMAN_HOST",
+    "PODMAN_MACHINE_EVENTS_SOCK",
+    "QUADLET_UNIT_DIRS",
     "STORAGE_DRIVER",
     "STORAGE_OPTS",
     "SYNTHETIC_API_TOKEN",
@@ -665,7 +668,12 @@ class PodmanGuardIntegrationTests(unittest.TestCase):
         for arguments in commands:
             with self.subTest(arguments=arguments):
                 result = self.assert_denied(arguments)
-                self.assertIn("unreviewed Podman command", result.stderr)
+                if arguments == ["runlabel", "example"]:
+                    self.assertIn("UNSUPPORTED", result.stderr)
+                elif arguments[0] in {"mount", "image"}:
+                    self.assertIn("command operands", result.stderr)
+                else:
+                    self.assertIn("blocked host administration", result.stderr)
 
     def test_metadata_commands_are_forwarded_exactly(self):
         forms = ([], ["help"], ["version"], ["-h"], ["--help"], ["-v"], ["--version"])
@@ -674,6 +682,153 @@ class PodmanGuardIntegrationTests(unittest.TestCase):
                 result, recorded = self.run_guard(arguments)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(recorded, arguments)
+
+    def test_machine_queries_and_native_command_help(self):
+        for args, expected in (
+            (["machine"], ["help", "machine"]),
+            (["machine", "--help"], ["help", "machine"]),
+            (["help", "machine", "ssh"], ["help", "machine", "ssh"]),
+            (["help", "future-command"], ["help", "future-command"]),
+            (["machine", "reset", "--help"], ["help", "machine", "reset"]),
+            (["image", "trust"], ["help", "image", "trust"]),
+            (["system", "reset", "--help"], ["help", "system", "reset"]),
+        ):
+            with self.subTest(args=args):
+                result, recorded = self.run_guard(args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(recorded, expected)
+        for args in (
+            ["machine", "ls", "-nq"],
+            ["machine", "list", "--format=json"],
+            ["machine", "info", "-f", "{{.Host.VMType}}"],
+            ["machine", "inspect"],
+            [
+                "machine",
+                "inspect",
+                "first",
+                "--format",
+                "{{.Name}} {{ .ConfigDir.Path }}",
+                "second",
+            ],
+        ):
+            with self.subTest(args=args):
+                result, recorded = self.run_guard(args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(recorded, args)
+
+    def test_machine_discovery_filters_provider_overrides(self):
+        result, recorded = self.run_guard(
+            ["machine", "ls"],
+            extra_env={
+                "CONTAINERS_MACHINE_PROVIDER": "unreviewed",
+                "PODMAN_MACHINE_EVENTS_SOCK": "/synthetic/socket",
+                "QUADLET_UNIT_DIRS": "/synthetic/units",
+            },
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(recorded, ["machine", "ls"])
+        self.assertEqual(self.forwarded_provider_environment, [])
+
+    def test_reporting_forms_across_command_groups(self):
+        for args in (
+            ["images", "-aq", "--filter", "dangling=true"],
+            ["container", "list", "--sort", "names"],
+            ["container", "logs", "--names", "one", "two"],
+            ["inspect", "data", "--type=volume"],
+            ["container", "port", "web", "443/tcp"],
+            ["pod", "top", "example", "pid,comm"],
+            ["volume", "ls", "-q"],
+            ["volume", "prune", "--dry-run", "--all"],
+            ["network", "list", "--format", "{{.Name}}"],
+            ["secret", "inspect", "--pretty", "example"],
+            ["system", "check", "--quick"],
+            ["system", "connection", "ls", "--format=json"],
+            ["system", "df", "-v"],
+            ["artifact", "ls"],
+            ["image", "pull", "-q", "localhost/example:tag"],
+            ["artifact", "push", "example.invalid/item:tag"],
+            ["login", "--get-login", "example.invalid"],
+            ["farm", "ls"],
+            ["quadlet", "list"],
+            ["manifest", "exists", "localhost/example:tag"],
+            ["mount"],
+            ["image", "mount"],
+            ["image", "exists", "alpine"],
+            ["buildx", "inspect"],
+            ["completion", "bash"],
+            ["events", "--stream=false"],
+            ["stats", "--no-stream"],
+            ["generate", "spec", "mycontainer"],
+            ["kube", "generate", "web"],
+        ):
+            with self.subTest(args=args):
+                result, recorded = self.run_guard(args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(recorded, args)
+
+    def test_reviewed_forms_cannot_select_host_actions_or_files(self):
+        for args in (
+            ["login", "--get-login", "--get-login=false"],
+            ["login", "--password-stdin", "example.invalid"],
+            ["artifact", "pull", "--authfile=example", "example.invalid/item:tag"],
+            ["machine", "init"],
+            ["machine", "ssh", "guest"],
+            ["machine", "rm", "guest"],
+            ["machine", "os", "upgrade"],
+            ["machine", "unknown", "--help"],
+            ["machine", "inspect", "../example"],
+            ["machine", "list", "--format"],
+            ["machine", "inspect", "--format={{.ConfigDir.UnreviewedMethod}}"],
+            ["help", "machine", "--out=example"],
+            ["system", "reset", "extra", "--help"],
+            ["machine", "ls", "--url=example"],
+            ["machine", "info", "-f", "--root=."],
+            ["secret", "inspect", "example", "--showsecret"],
+            ["volume", "prune", "--dry-run", "--dry-run=false"],
+            ["volume", "prune", "--filter", "--dry-run"],
+            ["volume", "prune", "--", "--dry-run"],
+            ["volume", "prune", "--force"],
+            ["system", "check", "--repair"],
+            ["top", "web", "-eo", "pid"],
+            ["top", "web", "--", "pid"],
+            ["system", "service", "--time=0"],
+            ["image", "mount", "--all"],
+            ["save", "--format=docker-dir", "alpine"],
+            ["history", "dir:private"],
+            ["images", "--out=example"],
+            ["completion", "--file", "example", "bash"],
+            ["generate", "systemd", "--files", "web"],
+            ["kube", "generate", "web", "--filename=example"],
+            ["restart", "web", "--all"],
+            ["restart", "--cidfile", "example"],
+        ):
+            with self.subTest(args=args):
+                self.assert_denied(args)
+
+    def test_named_actions_use_the_verified_id_and_fail_closed(self):
+        for args in (
+            ["container", "restart", "-t", "2", "web"],
+            ["healthcheck", "run", "web"],
+            ["attach", "--no-stdin", "web"],
+        ):
+            with self.subTest(args=args):
+                result, recorded = self.run_guard(args)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(recorded, [*args[:-1], "b" * 64])
+                result, recorded = self.run_guard(
+                    args, extra_env={"PARANOID_PODMAN_TEST_POLICY_VERSION": "0"}
+                )
+                self.assertEqual(result.returncode, 125)
+                self.assertIsNone(recorded)
+        result, recorded = self.run_guard(["rename", "web", "frontend"])
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(recorded, ["rename", "b" * 64, "frontend"])
+        result, recorded = self.run_guard(
+            ["restart", "web"],
+            extra_env={"PARANOID_PODMAN_TEST_CONTAINER_ID": "partial"},
+        )
+        self.assertEqual(result.returncode, 125)
+        self.assertIsNone(recorded)
 
     def test_devpod_discovery_and_container_lifecycle_are_supported(self):
         forms = (
@@ -751,7 +906,7 @@ class PodmanGuardIntegrationTests(unittest.TestCase):
     def test_devpod_lifecycle_rejects_unreviewed_host_access(self):
         forms = (
             ["ps", "--url", "ssh://example.invalid"],
-            ["inspect", "--type", "volume", "example"],
+            ["inspect", "--type", "unreviewed-type", "example"],
             ["exec", "--privileged", "deadbeef", "sh"],
             ["exec", "--env-file", "/tmp/example.env", "deadbeef", "sh"],
             ["exec", "-e", "SSH_AUTH_SOCK=/tmp/agent", "deadbeef", "sh"],

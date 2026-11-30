@@ -57,7 +57,7 @@ Projekt jest celowo prosty:
 
 | Dane wejściowe lub zachowanie | Działanie |
 | --- | --- |
-| Tryb privileged, namespace hosta lub dołączony, dodane capabilities, urządzenia, dowolne security options | Odrzuć |
+| Tryb privileged, namespace hosta lub dołączony, dodane capabilities, urządzenia, dowolne security options | Odrzuć. W Podman Machine można użyć `/dev/net/tun` razem z `NET_ADMIN` |
 | Sockety silnika Podman/Docker i wrażliwe ścieżki runtime hosta | Odrzuć |
 | Root systemu plików, cały katalog domowy, szerokie drzewa systemowe lub bind szerszy niż projekt | Odrzuć |
 | Jawnie wskazane pojedyncze zwykłe pliki i katalogi | Zezwól i kanonikalizuj |
@@ -144,7 +144,7 @@ Dokładne interfejsy opisują
 
 ## Instalacja
 
-Potrzebne są Linux z rootless Podman 6.1.x, `podman-compose` 1.6.x, Python 3.10
+Potrzebne są Linux z rootless Podman 6.1.0+, `podman-compose` 1.6.x, Python 3.10
 lub nowszy z obsługą środowisk wirtualnych oraz Bash. Dla DevPod potrzebne są też
 DevPod i narzędzia klienckie OpenSSH. Przetestowano DevPod 0.6.15;
 inne wersje są akceptowane. W repozytorium, jako zwykły użytkownik:
@@ -244,6 +244,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+W systemie Linux pierwsze polecenie wyświetla listę maszyn wirtualnych. Drugie uruchamia kontener VPN w działającej maszynie `dev` w trybie rootless. Użyj obrazu dostępnego w tej maszynie. Opcja `--machine` dotyczy tylko jednego wywołania.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[Obsługiwane polecenia Machine oraz ograniczenia sieci i pamięci masowej](../docs/direct-policy.md#running-in-a-podman-machine)
 
 Jednorazowe zadania Compose obsługują profile, `--no-deps` oraz opcje środowiska,
 użytkownika, katalogu roboczego i portów. `run --build` zatrzymuje się po błędzie
@@ -353,6 +362,10 @@ uznana za URL repozytorium. Wybierz IDE-only podczas pierwszego interaktywnego `
 `configure` nie zapisze wyboru, dopóki DevPod nie utworzy bloku SSH. Zobacz
 [przykład lokalny](../docs/devpod-credentials.md#open-a-local-workspace).
 
+Dla bieżącego katalogu użyj `devpod up .`. Wrapper traktuje też `devpod up`
+bez środowiska pracy ani `--source` jako `devpod up .`, również gdy
+`--id` określa własną nazwę środowiska.
+
 Tryby chronione wyłączają także automatyczne wyszukiwanie kluczy prywatnych.
 Ustawienia kontekstu dotyczą wszystkich jego środowisk pracy.
 
@@ -364,14 +377,10 @@ Ustawienia kontekstu dotyczą wszystkich jego środowisk pracy.
 | --- | --- |
 | System operacyjny | Linux |
 | Python | 3.10 i nowszy |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Provider Compose | `podman-compose` 1.6.x przez `podman compose` |
 | DevPod | Przetestowano 0.6.15; inne wersje są akceptowane; sprawdzone polecenia Docker/Compose i ograniczenia IDE powyżej |
 | Docker Compose v2 | Nieobsługiwany |
-
-Installer odrzuca niesprawdzoną serię major/minor Podman lub Compose. Wrappery
-zależą od zachowania CLI providera, dlatego każda nowa seria wymaga przeglądu i
-testów zgodności.
 
 Zgodność innych wersji DevPod nie została jeszcze zweryfikowana. Kontrole dostępu
 do danych uwierzytelniających i dozwolonych poleceń pozostają aktywne.

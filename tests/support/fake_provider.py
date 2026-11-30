@@ -17,6 +17,9 @@ def main() -> int:
     ):
         policy = os.environ.get("PARANOID_PODMAN_TEST_POLICY_VERSION", "1")
         installation = os.environ.get("PARANOID_PODMAN_TEST_INSTALLATION_ID", "a" * 64)
+        if arguments[3].startswith("{{.ID}}\t"):
+            container_id = os.environ.get("PARANOID_PODMAN_TEST_CONTAINER_ID", "b" * 64)
+            sys.stdout.write(f"{container_id}\t")
         sys.stdout.write(f"{policy}\t{installation}\n")
         return int(os.environ.get("PARANOID_PODMAN_TEST_INSPECT_EXIT_CODE", "0"))
 

@@ -7,6 +7,7 @@ This document describes commands handled directly by the `podman` and
 ## Contents
 
 - [Command boundary](#command-boundary)
+- [Running in a Podman Machine](#running-in-a-podman-machine)
 - [Container creation](#container-creation)
 - [Runtime policy](#runtime-policy)
 - [Bind mounts](#bind-mounts)
@@ -24,13 +25,40 @@ replacement for the full Podman CLI.
 
 | Command group | Supported forms |
 | --- | --- |
-| Metadata | no arguments, `help`, `version`, `-h`, `--help`, `-v`, `--version` |
-| Container creation | `run`, `create`, `container run`, `container create` |
-| Inspection and lifecycle | reviewed forms of `ps`, `inspect`, `info`, `start`, `stop`, `logs`, `exec`, and `rm` |
-| DevPod account setup | narrowly reviewed `cp` forms |
-| DevPod images and builds | reviewed forms of `pull`, `push`, `tag`, `build`, `buildx build`, and `buildx version` |
-| Compose | dispatched to the local Compose guard |
-| Everything else | denied with exit code 125 |
+| Help and discovery | bare command groups, `help COMMAND`, `COMMAND --help`, `version`, shell `completion` to stdout |
+| Machines | `machine` (help), `machine list` / `ls`, `machine info`, `machine inspect [NAME ...]` |
+| Containers | guarded `run`, `create`, `build`, `exec`, DevPod account-file `cp`, `start`, `stop`, `rm` and their container/image aliases where applicable |
+| Container reports | `ps`, `inspect`, `info`, `logs`, `port`, `stats`, `top`, `wait`, `diff`, `container exists`, `mount` with no targets |
+| Named container actions | `attach`, `export` to stdout, `healthcheck run`, `init`, `kill`, `pause`, `rename`, `restart`, `unpause` with verified container provenance |
+| Images and builds | `images`, `history`, `image exists`, `image diff`, `image tree`, `image trust show`, targetless `image mount`, `search`, `pull`, `push`, `tag`, named `rmi`, explicit `untag IMAGE TAG`, `save` to stdout, `buildx build/inspect/version` and `builder` aliases |
+| Artifacts and manifests | `artifact ls/inspect`, single-reference registry `artifact pull/push`, `manifest exists/inspect`. Manifest inspection can query the registry if the manifest is absent locally |
+| Networks, volumes and secrets | `ls`, `exists`, `inspect` (secret metadata), `volume prune --dry-run` |
+| Pods | `pod ps`, `exists`, `inspect`, `logs`, `stats`, `top` |
+| Host reports | `events`, `system info/df/events/check/locks`, `system connection list`, `context list/inspect`, `farm list`, `quadlet list` |
+| Generated output | `generate spec/systemd/kube` and `kube generate` to stdout |
+| Compose | dispatched to the Compose guard |
+
+Common options such as listing filters and output formats are checked per
+command. For example, `podman machine ls --format=json` lists machines and
+`podman machine inspect --format '{{.State}}' myvm` prints one state. With no
+format, machine inspection prints the full JSON report. Its custom templates
+accept literal text and reviewed data fields, since Go templates can also call
+methods on Podman's VM file objects.
+
+The review covers the Linux Podman 6.1 and 6.2 command groups. The runtime catalog
+marks known host operations separately from unknown commands. The opt-in
+Podman inventory test compares public subcommands and aliases with the catalog
+when reviewing a provider upgrade. To run just this check with an installed
+Podman binary and a temporary empty home, use
+`PARANOID_PODMAN_RUN_ROOTLESS_TESTS=1 python3 -B -m unittest tests.podman.test_rootless.PodmanCommandInventoryTests`.
+
+| Operation | Guard boundary |
+| --- | --- |
+| VM lifecycle, guest SSH/copy, machine OS administration | These operate on a host VM, its guest or its files. Help is available for each command. |
+| Registry login/logout, image signing and trust changes, secret management | The guard permits secret metadata, trust-policy reporting and the account-name query `login --get-login`. Credential management and secret values require deliberate host administration. |
+| Network, volume, pod, manifest and farm administration | Changes affect shared resources or other workloads. Volume export/import can transfer the contents of host-backed storage. |
+| Podman service, connection edits, host namespaces and mounts, Quadlet files, Kube deployment | These access the host engine, host files or a workload creation path outside the guarded runtime. |
+| Bulk removal, storage repair, checkpoint/restore, clone, commit, import/load and container update | These affect shared state, capture or replace filesystems, or change a workload outside the guarded creation path. |
 
 Podman global options are denied for guarded commands. Use the verified real
 Podman binary deliberately for host administration. The wrapper constructs an
@@ -39,6 +67,52 @@ argument vector directly and never invokes a shell to reinterpret it.
 Before the provider runs, known secret variables and Podman connection,
 remote-routing, storage, configuration, and temporary-directory overrides are
 removed from its process environment.
+
+## Running in a Podman Machine
+
+On Linux, select a running VM for one invocation with the guard option
+`--machine NAME`. With no selector the wrapper uses its ordinary local policy.
+Every selected VM uses the shared-machine policy, including a VM used by just
+one project. This mode assumes trusted host user configuration and a trusted
+guest engine. Containers created by the same installation share its provenance
+label across projects.
+
+```sh
+podman machine ls
+podman --machine dev info
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN IMAGE COMMAND
+```
+
+Use an image present in the guest, or first use `podman --machine dev pull IMAGE`.
+The two TUN options must occur together. The guard drops all other capabilities,
+keeps no-new-privileges, and explicitly selects pasta when no network was
+requested. One of `pasta`, `slirp4netns`, `bridge` or `none` is accepted.
+The guest must provide an accessible TUN device.
+
+The guard checks the named Machine's running state, rootless setting and
+per-machine Linux API socket under `/run/user/UID/podman`. It opens that socket
+by inode and uses it for the engine rootless check, provenance queries and
+the final command. A missing VM or failed check terminates the request.
+
+Supported commands include guarded run/create, ps, logs, inspect, info,
+images, port, pull, version, exec and the named container actions in the
+table above. Machine start/stop/rm of **containers** accept explicit container
+names or IDs. The guard verifies provenance and uses immutable IDs for actions.
+Machine administration remains separate. For guest storage use anonymous
+volumes or tmpfs. Bind mounts require verified guest path and host-share
+information. The guard currently rejects them along with named volumes,
+file-backed environment or Chromium profile options, builds and Compose in
+this mode. Published ports may also be forwarded onto the workstation.
+
+To verify guest kernel behavior on a disposable running Machine, select its name
+and a preloaded image containing `sleep` and iproute2. The opt-in test starts
+two temporary containers, creates a TUN interface and route in one, and checks
+the same route on the workstation, in the VM and in the sibling container.
+
+```sh
+PARANOID_PODMAN_TEST_MACHINE=dev PARANOID_PODMAN_TEST_IMAGE=localhost/vpn-test \
+  python3 -B -m unittest tests.podman.test_machine.LiveMachineTests
+```
 
 ## Container creation
 
@@ -73,7 +147,7 @@ set either label or reserved Compose-management labels.
 
 | Area | Policy |
 | --- | --- |
-| Privilege | `--privileged` may only be explicitly false; capability additions and devices are not supported |
+| Privilege | `--privileged` may only be explicitly false; capability additions and devices are denied except for the paired Machine TUN options above |
 | Capabilities | only `--cap-drop=ALL` is accepted |
 | Security options | `no-new-privileges`; opt-in `seccomp=chromium` with an explicit non-root user; other profiles/options are denied |
 | Container user | explicit non-root users are accepted; explicit root users or groups are denied |
@@ -184,7 +258,11 @@ applies to Compose `up` and `run`, not direct Podman commands.
 Commands that can activate code or modify an active container must not inherit
 mounts and privileges created outside the current policy. Before `start` or
 `exec`, the wrapper asks the verified real Podman for both reserved provenance
-labels. A missing, malformed, old, foreign, or unreadable value fails closed.
+labels. Named `attach`, `export`, `healthcheck run`, `init`, `kill`, `pause`,
+`rename`, `restart` and `unpause` resolve the immutable ID in the same query as
+the labels and use that ID for the action. All targets must pass the check
+before execution. A missing, malformed, old, foreign or unreadable value fails
+closed.
 
 Read-only `ps`, `inspect`, and `logs`, plus cleanup-oriented `stop` and `rm`, do
 not require provenance. This allows an old container to be examined, stopped,

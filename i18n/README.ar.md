@@ -56,7 +56,7 @@ podman / compose command -> parser -> policy -> verified real provider
 
 | الإدخال أو السلوك | الإجراء |
 | --- | --- |
-| privileged mode أو host/joined namespaces أو capabilities مضافة أو أجهزة أو security options عشوائية | رفض |
+| privileged mode أو host/joined namespaces أو capabilities مضافة أو أجهزة أو security options عشوائية | رفض، مع استثناء واحد في Podman Machine يسمح باستخدام `/dev/net/tun` مع `NET_ADMIN` |
 | sockets لمحرك Podman/Docker ومسارات runtime الحساسة في المضيف | رفض |
 | جذر نظام الملفات أو home المستخدم بالكامل أو أشجار النظام الواسعة أو bind أوسع من المشروع | رفض |
 | ملفات ومجلدات عادية منفردة ومحددة صراحة | سماح مع canonicalization |
@@ -140,7 +140,7 @@ PODMAN_GUARD_PROTECT_GIT=0 podman compose up
 
 ## التثبيت
 
-تحتاج إلى Linux مع Podman بنمط rootless 6.1.x و`podman-compose` 1.6.x، وPython
+تحتاج إلى Linux مع Podman بنمط rootless 6.1.0+ و`podman-compose` 1.6.x، وPython
 3.10 أو أحدث مع دعم البيئات الافتراضية، وBash. لاستخدام DevPod تحتاج أيضاً إلى
 DevPod وأدوات عميل OpenSSH. اختُبرت نسخة DevPod 0.6.15؛ وتُقبل النسخ الأخرى.
 من مجلد المستودع، بحساب المستخدم العادي:
@@ -240,6 +240,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+على Linux، يعرض الأمر الأول الأجهزة الافتراضية، ويشغّل الثاني حاوية VPN في جهاز Podman Machine قيد التشغيل اسمه `dev` ويعمل دون صلاحيات الجذر. استخدم صورة متوفرة في الجهاز الضيف. يسري الخيار `--machine` على هذا الأمر وحده.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[أوامر Podman Machine المدعومة وقيود الشبكة والتخزين](../docs/direct-policy.md#running-in-a-podman-machine)
 
 تدعم مهام Compose المؤقتة profiles و`--no-deps` وخيارات البيئة والمستخدم ومجلد العمل
 والمنافذ. يتوقف `run --build` عند فشل البناء. يُدعم `up --force-recreate` وإعادة الضبط
@@ -341,6 +350,10 @@ paranoid-podman devpod key stop WORKSPACE
 اختر IDE-only أثناء أول `up` تفاعلي؛ لا يستطيع `configure` حفظ هذا الاختيار قبل
 أن ينشئ DevPod كتلة SSH. راجع [المثال المحلي](../docs/devpod-credentials.md#open-a-local-workspace).
 
+لاستخدام المجلد الحالي، شغّل `devpod up .`. يتعامل الغلاف أيضاً مع `devpod up`
+دون تحديد مساحة عمل أو `--source` على أنه `devpod up .`، حتى عند تحديد اسم
+مخصص لمساحة العمل باستخدام `--id`.
+
 تعطّل الأوضاع المحمية أيضاً البحث التلقائي عن المفاتيح الخاصة. تؤثر إعدادات السياق
 في جميع مساحات العمل التابعة له.
 
@@ -352,13 +365,10 @@ paranoid-podman devpod key stop WORKSPACE
 | --- | --- |
 | نظام التشغيل | Linux |
 | Python | 3.10 والأحدث |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose provider | `podman-compose` 1.6.x عبر `podman compose` |
 | DevPod | اختُبرت 0.6.15؛ وتُقبل النسخ الأخرى؛ أوامر Docker/Compose المدققة وقيود IDE موضحة أعلاه |
 | Docker Compose v2 | غير مدعوم |
-
-يرفض المثبّت سلسلة major/minor غير مدققة من Podman أو Compose. تعتمد الأغلفة
-على سلوك provider CLI، لذلك تحتاج كل سلسلة جديدة إلى مراجعة واختبارات توافق.
 
 لم يُتحقق بعد من توافق نسخ DevPod الأخرى. وتظل فحوص الوصول إلى بيانات الاعتماد
 والأوامر المسموح بها سارية.

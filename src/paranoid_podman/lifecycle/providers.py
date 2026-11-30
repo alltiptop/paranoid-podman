@@ -234,11 +234,10 @@ def validate_providers(
     podman_version = parse_version(
         provider_output(podman, ["--version"], stdout_only=True), "Podman"
     )
-    if podman_version[:2] != lifecycle_settings.SUPPORTED_PODMAN_SERIES:
-        fail(
-            "unsupported Podman series; reviewed series is "
-            f"{lifecycle_settings.SUPPORTED_PODMAN_SERIES[0]}.{lifecycle_settings.SUPPORTED_PODMAN_SERIES[1]}.x"
-        )
+    if podman_version < lifecycle_settings.MIN_PODMAN_VERSION:
+        detected = ".".join(map(str, podman_version))
+        minimum = ".".join(map(str, lifecycle_settings.MIN_PODMAN_VERSION))
+        fail(f"Podman >= {minimum} is required (found {detected})")
 
     compose_version = parse_version(
         provider_output(

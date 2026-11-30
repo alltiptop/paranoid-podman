@@ -52,7 +52,7 @@ The design is deliberately straightforward:
 
 | Input or behavior | Action |
 | --- | --- |
-| Privileged mode, host or joined namespaces, added capabilities, devices, arbitrary security options | Deny |
+| Privileged mode, host or joined namespaces, added capabilities, devices, arbitrary security options | Deny, with a paired TUN/NET_ADMIN exception for Machine |
 | Podman/Docker engine sockets and sensitive host runtime paths | Deny |
 | The filesystem root, the complete user home, broad system trees, or a bind broader than the project | Deny |
 | Explicit individual regular files and directories | Allow and canonicalize |
@@ -136,7 +136,7 @@ For the exact interfaces, see
 
 ## Install
 
-You need Linux with rootless Podman 6.1.x, `podman-compose` 1.6.x, Python 3.10
+You need Linux with rootless Podman 6.1.0+, `podman-compose` 1.6.x, Python 3.10
 or newer with virtual-environment support, and Bash. If you use DevPod, install
 DevPod and the OpenSSH client tools too. DevPod 0.6.15 is the tested version;
 other versions are accepted.
@@ -242,8 +242,15 @@ podman compose down
 ```
 
 `docker`, `podman-compose`, and `docker-compose` aliases are installed for
-compatible workflows. Commands outside the reviewed interface are denied; use
+compatible workflows. Use `podman machine ls` to list VMs, `podman images` to
+list local images, and `podman help COMMAND` to look up a command.
+The [direct command policy](docs/direct-policy.md#command-boundary) lists the
+supported forms across Podman command groups. Commands outside it are denied; use
 the real Podman binary deliberately for host administration.
+
+On Linux, `podman --machine NAME run ...` selects a running rootless VM.
+See [Machine execution and TUN](docs/direct-policy.md#running-in-a-podman-machine)
+for supported commands, networking and mount restrictions.
 
 Direct Podman and Compose rejections exit with code 125. A highlighted `BLOCKED`,
 `UNSUPPORTED`, or `ERROR` heading distinguishes policy, compatibility, and input
@@ -358,7 +365,11 @@ under `~/.ssh/paranoid-podman/`; no separate policy configuration file is
 created. Replace `WORKSPACE` with an existing workspace ID. Use matching
 `--context`, `--devpod-home`, and `--ssh-config` options when needed.
 
-For a new local project, pass an existing directory to `devpod up`; a nonexistent
+For the current project folder, run `devpod up .`. The wrapper also treats
+`devpod up` without a workspace or `--source` as `devpod up .`, including when
+`--id` supplies a custom workspace name.
+
+For another local project, pass an existing directory to `devpod up`; a nonexistent
 path may be interpreted as a repository URL. Select IDE-only mode during that
 first interactive `up`: it cannot be saved with `configure` until DevPod has
 created the workspace's SSH block. See the [local workspace example](docs/devpod-credentials.md#open-a-local-workspace).
@@ -376,12 +387,11 @@ behavior and remaining acceptance gates.
 | --- | --- |
 | Operating system | Linux |
 | Python | 3.10 and newer |
-| Podman | Rootless 6.1.x |
+| Podman | Rootless 6.1.0+ |
 | Compose provider | `podman-compose` 1.6.x through `podman compose` |
 | DevPod | Tested with 0.6.15; other versions accepted; reviewed Docker/Compose command forms and IDE limits above |
 | Docker Compose v2 | Not supported |
 
-The installer rejects an unreviewed Podman or Compose major/minor series.
 DevPod versions are not restricted to 0.6.15; compatibility with other versions
 has not been verified. Credential and command checks still apply.
 
