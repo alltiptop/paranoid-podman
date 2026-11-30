@@ -22,5 +22,9 @@ class CheckedOption:
 
 @dataclass(frozen=True)
 class ExecCommand:
-    reference: str
     arguments: list[str]
+    reference_index: int
+
+    @property
+    def reference(self) -> str:
+        return self.arguments[self.reference_index]

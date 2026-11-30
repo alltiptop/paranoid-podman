@@ -56,7 +56,7 @@ podman / compose command -> parser -> policy -> verified real provider
 
 | الإدخال أو السلوك | الإجراء |
 | --- | --- |
-| privileged mode أو host/joined namespaces أو capabilities مضافة أو أجهزة أو security options عشوائية | رفض |
+| privileged mode أو host/joined namespaces أو capabilities مضافة أو أجهزة أو security options عشوائية | رفض، مع استثناء واحد في Podman Machine يسمح باستخدام `/dev/net/tun` مع `NET_ADMIN` |
 | sockets لمحرك Podman/Docker ومسارات runtime الحساسة في المضيف | رفض |
 | جذر نظام الملفات أو home المستخدم بالكامل أو أشجار النظام الواسعة أو bind أوسع من المشروع | رفض |
 | ملفات ومجلدات عادية منفردة ومحددة صراحة | سماح مع canonicalization |
@@ -240,6 +240,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+على Linux، يعرض الأمر الأول الأجهزة الافتراضية، ويشغّل الثاني حاوية VPN في جهاز Podman Machine قيد التشغيل اسمه `dev` ويعمل دون صلاحيات الجذر. استخدم صورة متوفرة في الجهاز الضيف. يسري الخيار `--machine` على هذا الأمر وحده.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[أوامر Podman Machine المدعومة وقيود الشبكة والتخزين](../docs/direct-policy.md#running-in-a-podman-machine)
 
 تدعم مهام Compose المؤقتة profiles و`--no-deps` وخيارات البيئة والمستخدم ومجلد العمل
 والمنافذ. يتوقف `run --build` عند فشل البناء. يُدعم `up --force-recreate` وإعادة الضبط

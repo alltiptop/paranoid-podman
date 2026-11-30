@@ -172,7 +172,9 @@ def mount_policy(
     )
 
 
-def normalize_volume(value: str, project_dir: Path) -> CheckedOption:
+def normalize_volume(
+    value: str, project_dir: Path, *, machine: bool = False
+) -> CheckedOption:
     parts = value.split(":")
     if len(parts) == 1:
         target = normalize_container_path(parts[0])
@@ -180,6 +182,11 @@ def normalize_volume(value: str, project_dir: Path) -> CheckedOption:
     if len(parts) not in {2, 3}:
         reject("blocked ambiguous volume syntax", category=ViolationCategory.MOUNT)
 
+    if machine:
+        reject(
+            "Machine bind source cannot be verified in the guest",
+            category=ViolationCategory.MOUNT,
+        )
     source_value, target_value = parts[:2]
     if not source_value:
         reject("blocked malformed volume source", category=ViolationCategory.MOUNT)
@@ -241,7 +248,9 @@ def requested_read_only(fields: dict[str, str]) -> bool:
     return True
 
 
-def normalize_mount(value: str, project_dir: Path) -> CheckedOption:
+def normalize_mount(
+    value: str, project_dir: Path, *, machine: bool = False
+) -> CheckedOption:
     fields = parse_mount_fields(value)
     mount_type = fields.get("type")
     target_value = fields.get("target")
@@ -254,6 +263,11 @@ def normalize_mount(value: str, project_dir: Path) -> CheckedOption:
     read_only = requested_read_only(fields)
 
     if mount_type == "bind":
+        if machine:
+            reject(
+                "Machine bind source cannot be verified in the guest",
+                category=ViolationCategory.MOUNT,
+            )
         if set(fields) - {"consistency", "type", "source", "target", "readonly"}:
             reject(
                 "blocked unreviewed bind mount setting",

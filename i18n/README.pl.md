@@ -57,7 +57,7 @@ Projekt jest celowo prosty:
 
 | Dane wejściowe lub zachowanie | Działanie |
 | --- | --- |
-| Tryb privileged, namespace hosta lub dołączony, dodane capabilities, urządzenia, dowolne security options | Odrzuć |
+| Tryb privileged, namespace hosta lub dołączony, dodane capabilities, urządzenia, dowolne security options | Odrzuć. W Podman Machine można użyć `/dev/net/tun` razem z `NET_ADMIN` |
 | Sockety silnika Podman/Docker i wrażliwe ścieżki runtime hosta | Odrzuć |
 | Root systemu plików, cały katalog domowy, szerokie drzewa systemowe lub bind szerszy niż projekt | Odrzuć |
 | Jawnie wskazane pojedyncze zwykłe pliki i katalogi | Zezwól i kanonikalizuj |
@@ -244,6 +244,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+W systemie Linux pierwsze polecenie wyświetla listę maszyn wirtualnych. Drugie uruchamia kontener VPN w działającej maszynie `dev` w trybie rootless. Użyj obrazu dostępnego w tej maszynie. Opcja `--machine` dotyczy tylko jednego wywołania.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[Obsługiwane polecenia Machine oraz ograniczenia sieci i pamięci masowej](../docs/direct-policy.md#running-in-a-podman-machine)
 
 Jednorazowe zadania Compose obsługują profile, `--no-deps` oraz opcje środowiska,
 użytkownika, katalogu roboczego i portów. `run --build` zatrzymuje się po błędzie

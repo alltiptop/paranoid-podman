@@ -77,6 +77,13 @@ OCI runtime -> kernel -> host filesystem
 The wrapper controls only the arguments, environment, reviewed Compose
 snapshot, and mount rewrites that it sends to the provider.
 
+With an explicitly selected Linux Podman Machine, the OCI runtime and kernel
+above are in the guest. The workstation also trusts the VM provider, the
+per-machine API forwarder and the guest engine. A shared workstation directory
+or forwarded port still crosses this boundary. Direct Machine execution allows
+TUN and NET_ADMIN together in a private container network namespace. Containers
+using one guard installation share its identity even when they serve different projects.
+
 The following remain separate trusted dependencies and possible vulnerability
 sources:
 

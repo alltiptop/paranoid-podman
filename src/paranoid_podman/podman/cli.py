@@ -15,6 +15,7 @@ from paranoid_podman.podman.catalog import (
     help_topic,
 )
 from paranoid_podman.podman.commands import (
+    build_exec_command,
     build_info_command,
     build_inspect_command,
     build_remove_command,
@@ -27,16 +28,83 @@ from paranoid_podman.podman.execution import (
     execute_compose,
     execute_copy,
     execute_exec,
+    execute_machine,
     execute_start,
     require_current_policy_container,
 )
 from paranoid_podman.podman.queries import FORMS, checked_operand_positions
 from paranoid_podman.podman.runtime import build_run_create_command
 from paranoid_podman.podman.settings import REAL_PODMAN, validate_configuration
+from paranoid_podman.podman.validation import validate_container_reference
+
+PROVENANCE_ACTIONS = {
+    "attach",
+    "export",
+    "healthcheck run",
+    "init",
+    "kill",
+    "pause",
+    "rename",
+    "restart",
+    "unpause",
+}
+
+
+def dispatch_machine(name: str, argv: list[str]) -> NoReturn:
+    path = command_path(argv)
+    spelling = " ".join(path)
+    command = ALIASES.get(spelling, spelling)
+    arguments = argv[len(path) :]
+    index = len(path) - 1
+    targets: tuple[int, ...] = ()
+    if spelling in {"run", "create", "container run", "container create"}:
+        cmd = build_run_create_command(argv, index, machine=True)
+    elif spelling in {"exec", "container exec"}:
+        request = build_exec_command(argv, index)
+        cmd = request.arguments
+        targets = (request.reference_index,)
+    elif spelling.removeprefix("container ") in {"start", "stop", "rm"}:
+        if not arguments:
+            reject(
+                "expected a named Machine container", category=ViolationCategory.INPUT
+            )
+        for target in arguments:
+            validate_container_reference(target)
+        cmd = [REAL_PODMAN, *argv]
+        targets = tuple(range(len(path) + 1, len(cmd)))
+    elif command in PROVENANCE_ACTIONS or command in {
+        "ps",
+        "logs",
+        "images",
+        "port",
+        "pull",
+        "version",
+    }:
+        operands = checked_operand_positions(command, arguments)
+        if command in PROVENANCE_ACTIONS:
+            references = operands[:1] if command == "rename" else operands
+            targets = tuple(1 + len(path) + pos for pos in references)
+        cmd = [REAL_PODMAN, *argv]
+    elif command == "info":
+        cmd = build_info_command(["info", *arguments])
+    elif spelling in {"inspect", "container inspect", "image inspect"}:
+        cmd = build_inspect_command(argv, index, path[0] if index else None)
+    else:
+        reject(
+            "unsupported command for the selected Machine",
+            category=ViolationCategory.UNSUPPORTED,
+        )
+    execute_machine(name, cmd, targets)
 
 
 def dispatch(argv: list[str]) -> NoReturn:
     validate_configuration()
+    if argv[:1] == ["--machine"]:
+        if len(argv) < 3:
+            reject(
+                "usage: podman --machine NAME COMMAND", category=ViolationCategory.INPUT
+            )
+        dispatch_machine(argv[1], argv[2:])
     if not argv or argv in (
         ["help"],
         ["version"],
@@ -57,17 +125,7 @@ def dispatch(argv: list[str]) -> NoReturn:
     command = ALIASES.get(spelling, spelling)
     if command in FORMS:
         operands = checked_operand_positions(command, arguments)
-        if command in {
-            "attach",
-            "export",
-            "healthcheck run",
-            "init",
-            "kill",
-            "pause",
-            "rename",
-            "restart",
-            "unpause",
-        }:
+        if command in PROVENANCE_ACTIONS:
             targets = operands[:1] if command == "rename" else operands
             for position in targets:
                 arguments[position] = require_current_policy_container(

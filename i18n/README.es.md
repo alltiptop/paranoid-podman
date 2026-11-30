@@ -58,7 +58,7 @@ El diseño es deliberadamente directo:
 
 | Entrada o comportamiento | Acción |
 | --- | --- |
-| Modo privilegiado, namespaces del host o unidos, capabilities añadidas, dispositivos u opciones de seguridad arbitrarias | Rechazar |
+| Modo privilegiado, namespaces del host o unidos, capabilities añadidas, dispositivos u opciones de seguridad arbitrarias | Rechazar. En Podman Machine se permite `/dev/net/tun` junto con `NET_ADMIN` |
 | Sockets del motor Podman/Docker y rutas sensibles del runtime del host | Rechazar |
 | Raíz del sistema de archivos, home completo, árboles amplios del sistema o un bind más amplio que el proyecto | Rechazar |
 | Archivos y directorios regulares individuales indicados explícitamente | Permitir y canonicalizar |
@@ -252,6 +252,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+En Linux, el primer comando enumera las máquinas virtuales. El segundo inicia un contenedor VPN en `dev`, una máquina virtual en ejecución sin privilegios de root. Use una imagen disponible en la máquina virtual. `--machine` solo se aplica a esa invocación.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[Comandos de Machine admitidos y restricciones de red y almacenamiento](../docs/direct-policy.md#running-in-a-podman-machine)
 
 Las tareas puntuales de Compose admiten perfiles, `--no-deps` y opciones de entorno,
 usuario, directorio y puertos. `run --build` se detiene si falla la compilación. Se

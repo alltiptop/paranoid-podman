@@ -52,7 +52,7 @@ The design is deliberately straightforward:
 
 | Input or behavior | Action |
 | --- | --- |
-| Privileged mode, host or joined namespaces, added capabilities, devices, arbitrary security options | Deny |
+| Privileged mode, host or joined namespaces, added capabilities, devices, arbitrary security options | Deny, with a paired TUN/NET_ADMIN exception for Machine |
 | Podman/Docker engine sockets and sensitive host runtime paths | Deny |
 | The filesystem root, the complete user home, broad system trees, or a bind broader than the project | Deny |
 | Explicit individual regular files and directories | Allow and canonicalize |
@@ -247,6 +247,10 @@ list local images, and `podman help COMMAND` to look up a command.
 The [direct command policy](docs/direct-policy.md#command-boundary) lists the
 supported forms across Podman command groups. Commands outside it are denied; use
 the real Podman binary deliberately for host administration.
+
+On Linux, `podman --machine NAME run ...` selects a running rootless VM.
+See [Machine execution and TUN](docs/direct-policy.md#running-in-a-podman-machine)
+for supported commands, networking and mount restrictions.
 
 Direct Podman and Compose rejections exit with code 125. A highlighted `BLOCKED`,
 `UNSUPPORTED`, or `ERROR` heading distinguishes policy, compatibility, and input

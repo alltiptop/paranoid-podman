@@ -235,7 +235,8 @@ def build_exec_command(argv: list[str], command_index: int) -> ExecCommand:
         )
     validate_container_reference(remaining[0])
     return ExecCommand(
-        remaining[0], [REAL_PODMAN, *argv[: command_index + 1], *forwarded, *remaining]
+        [REAL_PODMAN, *argv[: command_index + 1], *forwarded, *remaining],
+        command_index + 2 + len(forwarded),
     )
 
 

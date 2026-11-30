@@ -7,6 +7,7 @@ This document describes commands handled directly by the `podman` and
 ## Contents
 
 - [Command boundary](#command-boundary)
+- [Running in a Podman Machine](#running-in-a-podman-machine)
 - [Container creation](#container-creation)
 - [Runtime policy](#runtime-policy)
 - [Bind mounts](#bind-mounts)
@@ -67,6 +68,52 @@ Before the provider runs, known secret variables and Podman connection,
 remote-routing, storage, configuration, and temporary-directory overrides are
 removed from its process environment.
 
+## Running in a Podman Machine
+
+On Linux, select a running VM for one invocation with the guard option
+`--machine NAME`. With no selector the wrapper uses its ordinary local policy.
+Every selected VM uses the shared-machine policy, including a VM used by just
+one project. This mode assumes trusted host user configuration and a trusted
+guest engine. Containers created by the same installation share its provenance
+label across projects.
+
+```sh
+podman machine ls
+podman --machine dev info
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN IMAGE COMMAND
+```
+
+Use an image present in the guest, or first use `podman --machine dev pull IMAGE`.
+The two TUN options must occur together. The guard drops all other capabilities,
+keeps no-new-privileges, and explicitly selects pasta when no network was
+requested. One of `pasta`, `slirp4netns`, `bridge` or `none` is accepted.
+The guest must provide an accessible TUN device.
+
+The guard checks the named Machine's running state, rootless setting and
+per-machine Linux API socket under `/run/user/UID/podman`. It opens that socket
+by inode and uses it for the engine rootless check, provenance queries and
+the final command. A missing VM or failed check terminates the request.
+
+Supported commands include guarded run/create, ps, logs, inspect, info,
+images, port, pull, version, exec and the named container actions in the
+table above. Machine start/stop/rm of **containers** accept explicit container
+names or IDs. The guard verifies provenance and uses immutable IDs for actions.
+Machine administration remains separate. For guest storage use anonymous
+volumes or tmpfs. Bind mounts require verified guest path and host-share
+information. The guard currently rejects them along with named volumes,
+file-backed environment or Chromium profile options, builds and Compose in
+this mode. Published ports may also be forwarded onto the workstation.
+
+To verify guest kernel behavior on a disposable running Machine, select its name
+and a preloaded image containing `sleep` and iproute2. The opt-in test starts
+two temporary containers, creates a TUN interface and route in one, and checks
+the same route on the workstation, in the VM and in the sibling container.
+
+```sh
+PARANOID_PODMAN_TEST_MACHINE=dev PARANOID_PODMAN_TEST_IMAGE=localhost/vpn-test \
+  python3 -B -m unittest tests.podman.test_machine.LiveMachineTests
+```
+
 ## Container creation
 
 Supported creation forms are:
@@ -100,7 +147,7 @@ set either label or reserved Compose-management labels.
 
 | Area | Policy |
 | --- | --- |
-| Privilege | `--privileged` may only be explicitly false; capability additions and devices are not supported |
+| Privilege | `--privileged` may only be explicitly false; capability additions and devices are denied except for the paired Machine TUN options above |
 | Capabilities | only `--cap-drop=ALL` is accepted |
 | Security options | `no-new-privileges`; opt-in `seccomp=chromium` with an explicit non-root user; other profiles/options are denied |
 | Container user | explicit non-root users are accepted; explicit root users or groups are denied |

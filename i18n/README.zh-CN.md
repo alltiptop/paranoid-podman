@@ -49,7 +49,7 @@ podman / compose 命令 -> 解析器 -> 策略 -> 已验证的真实 provider
 
 | 输入或行为 | 处理方式 |
 | --- | --- |
-| 特权模式、host 或 joined namespace、增加 capability、设备、任意 security option | 拒绝 |
+| 特权模式、host 或 joined namespace、增加 capability、设备、任意 security option | 拒绝。Podman Machine 允许同时使用 `/dev/net/tun` 和 `NET_ADMIN` |
 | Podman/Docker 引擎 socket 和主机敏感 runtime 路径 | 拒绝 |
 | 文件系统根目录、完整用户 home、宽泛的系统目录树，或范围大于当前项目的 bind | 拒绝 |
 | 明确指定的单个普通文件和目录 | 允许并规范化路径 |
@@ -215,6 +215,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+在 Linux 上，第一条命令列出虚拟机，第二条命令在已启动的 rootless 虚拟机 `dev` 中运行 VPN 容器。请使用虚拟机中已有的镜像。`--machine` 仅对本次调用生效。
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[Machine 支持的命令及网络和存储限制](../docs/direct-policy.md#running-in-a-podman-machine)
 
 Compose 一次性任务支持 profile、`--no-deps` 以及环境、用户、工作目录和端口选项。`run --build` 在构建失败时停止。支持 `up
 --force-recreate` 和显式重置 `down --volumes --remove-orphans`；后者会删除项目卷。

@@ -55,7 +55,7 @@ podman / compose command -> parser -> policy -> verified real provider
 
 | קלט או התנהגות | פעולה |
 | --- | --- |
-| privileged mode, ‏host/joined namespaces, ‏capabilities נוספות, התקנים או security options שרירותיות | דחייה |
+| privileged mode, ‏host/joined namespaces, ‏capabilities נוספות, התקנים או security options שרירותיות | דחייה. ב־Podman Machine מותר להשתמש ב־`/dev/net/tun` יחד עם `NET_ADMIN` |
 | sockets של מנוע Podman/Docker ונתיבי runtime רגישים ב-host | דחייה |
 | שורש מערכת הקבצים, כל תיקיית הבית, עצי מערכת רחבים או bind רחב יותר מהפרויקט | דחייה |
 | קבצים ותיקיות רגילים בודדים שצוינו במפורש | אישור ו-canonicalization |
@@ -240,6 +240,15 @@ podman compose exec app sh
 podman compose run --rm --build app
 podman compose down
 ```
+
+ב־Linux, הפקודה הראשונה מציגה את רשימת המכונות הווירטואליות. הפקודה השנייה מפעילה קונטיינר VPN במכונה `dev`, שכבר פועלת במצב rootless. השתמשו בתמונת קונטיינר שזמינה במכונה הווירטואלית. האפשרות `--machine` חלה רק על הפקודה שבה היא מופיעה.
+
+```bash
+podman machine ls
+podman --machine dev run --rm --device=/dev/net/tun --cap-add=NET_ADMIN localhost/my-vpn-image:latest
+```
+
+[פקודות Machine נתמכות ומגבלות רשת ואחסון](../docs/direct-policy.md#running-in-a-podman-machine)
 
 משימות Compose חד־פעמיות תומכות בפרופילים, ב־`--no-deps` ובאפשרויות סביבה, משתמש, תיקיית
 עבודה ופורטים. `run --build` נעצר אם הבנייה נכשלת. נתמכים `up --force-recreate` ואיפוס
