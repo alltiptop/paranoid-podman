@@ -111,7 +111,9 @@ class DevPodCompatibilityTests(support.DevPodFixture):
         for arguments, expected, workspace_name in cases:
             with (
                 self.subTest(arguments=arguments),
-                mock.patch.object(Path, "cwd", return_value=self.root / "local-project"),
+                mock.patch.object(
+                    Path, "cwd", return_value=self.root / "local-project"
+                ),
                 mock.patch.object(
                     devpod_provider,
                     "discover_real_devpod",
